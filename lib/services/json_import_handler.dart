@@ -76,6 +76,10 @@ class JsonImportHandler {
         return;
       }
 
+      if (!context.mounted) {
+        return;
+      }
+
       await _confirmAndImport(
         context,
         fileName: file.name,

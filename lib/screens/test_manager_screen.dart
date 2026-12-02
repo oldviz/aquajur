@@ -44,7 +44,7 @@ class _TestManagerScreenState extends State<TestManagerScreen> {
           TextButton(
             onPressed: () async {
               await visibility.resetToDefaults();
-              if (mounted) {
+              if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Настройки сброшены')),
                 );

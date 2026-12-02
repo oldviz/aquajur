@@ -201,7 +201,7 @@ class TestsTabState extends State<TestsTab> {
         ),
       );
 
-      if (result != null) {
+      if (result != null && ctx.mounted) {
         await _saveTestResult(ctx, testKey, config, result);
       }
       return;

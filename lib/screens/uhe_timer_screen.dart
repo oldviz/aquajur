@@ -286,7 +286,7 @@ class _UheTimerScreenState extends State<UheTimerScreen> {
                                       ),
                                     ),
                                   );
-                                  if (result != null && mounted) {
+                                  if (result != null && context.mounted) {
                                     widget.onComplete(result);
                                     Navigator.pop(context);
                                   }
