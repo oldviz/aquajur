@@ -51,7 +51,7 @@ abstract final class AppColors {
   static const positiveDark = Color(0xFF69F0AE);
   static const negativeDark = Color(0xFFFF5252);
   static const surfaceVariantDark = Color(0xFF2C2C2C);
-  
+
   // Светлая тема
   static const scaffoldLight = Color(0xFFF5F5F5);
   static const sheetLight = Color(0xFFFFFFFF);
@@ -65,14 +65,12 @@ abstract final class AppColors {
 class AppThemes {
   static ThemeData buildDarkTheme() {
     final base = ThemeData.dark();
-
     return base.copyWith(
       scaffoldBackgroundColor: AppColors.scaffoldDark,
       colorScheme: const ColorScheme.dark(
         primary: AppColors.accentDark,
         secondary: AppColors.accentDark,
         surface: AppColors.sheetDark,
-        background: AppColors.scaffoldDark,
         error: AppColors.negativeDark,
       ),
       appBarTheme: const AppBarTheme(
@@ -83,17 +81,17 @@ class AppThemes {
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.sheetDark,
       ),
-      // ИСПРАВЛЕНО: CardTheme -> CardThemeData
       cardTheme: const CardThemeData(
         color: AppColors.surfaceVariantDark,
         elevation: 2,
       ),
       inputDecorationTheme: InputDecorationTheme(
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
-          borderSide: BorderSide(color: Colors.white12),
+          borderSide: const BorderSide(color: Colors.white12),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
@@ -104,7 +102,6 @@ class AppThemes {
         filled: true,
         fillColor: Colors.transparent,
       ),
-      // ИСПРАВЛЕНО: TabBarTheme -> TabBarThemeData
       tabBarTheme: const TabBarThemeData(
         indicatorColor: AppColors.accentDark,
         labelColor: AppColors.accentDark,
@@ -141,7 +138,6 @@ class AppThemes {
         backgroundColor: AppColors.surfaceVariantDark,
         contentTextStyle: const TextStyle(color: Colors.white),
       ),
-      // ИСПРАВЛЕНО: DialogTheme -> DialogThemeData
       dialogTheme: const DialogThemeData(
         backgroundColor: AppColors.sheetDark,
         titleTextStyle: TextStyle(
@@ -159,14 +155,12 @@ class AppThemes {
 
   static ThemeData buildLightTheme() {
     final base = ThemeData.light();
-
     return base.copyWith(
       scaffoldBackgroundColor: AppColors.scaffoldLight,
       colorScheme: const ColorScheme.light(
         primary: AppColors.accentLight,
         secondary: AppColors.accentLight,
         surface: AppColors.sheetLight,
-        background: AppColors.scaffoldLight,
         error: AppColors.negativeLight,
       ),
       appBarTheme: const AppBarTheme(
@@ -177,14 +171,14 @@ class AppThemes {
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.sheetLight,
       ),
-      // ИСПРАВЛЕНО: CardTheme -> CardThemeData
       cardTheme: const CardThemeData(
         color: AppColors.surfaceVariantLight,
         elevation: 2,
       ),
       inputDecorationTheme: InputDecorationTheme(
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
           borderSide: BorderSide(color: Colors.grey.shade400),
@@ -198,7 +192,6 @@ class AppThemes {
         filled: true,
         fillColor: Colors.transparent,
       ),
-      // ИСПРАВЛЕНО: TabBarTheme -> TabBarThemeData
       tabBarTheme: const TabBarThemeData(
         indicatorColor: AppColors.accentLight,
         labelColor: AppColors.accentLight,
@@ -235,7 +228,6 @@ class AppThemes {
         backgroundColor: AppColors.surfaceVariantLight,
         contentTextStyle: const TextStyle(color: Colors.black87),
       ),
-      // ИСПРАВЛЕНО: DialogTheme -> DialogThemeData
       dialogTheme: const DialogThemeData(
         backgroundColor: AppColors.sheetLight,
         titleTextStyle: TextStyle(

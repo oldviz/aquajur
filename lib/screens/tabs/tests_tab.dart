@@ -1,21 +1,27 @@
+// lib/screens/tabs/tests_tab.dart
 import 'package:flutter/material.dart';
-
 import '../../core/catalog.dart';
 import '../../database/app_database.dart';
-import '../../database/tables.dart';
+import '../../services/active_test_manager.dart';
+import '../../services/uhe_engine.dart';
+import '../../services/ui_refresh_signal.dart';
+import '../test_history_chart_screen.dart';
+import '../uhe_timer_screen.dart';
+import '../uhe_color_comparison_screen.dart';
 import '../../widgets/compact_event_tile.dart';
 import '../../widgets/event_tab_view.dart';
 import '../../widgets/wizard_form_sheet.dart';
 import 'forms/test_form.dart';
 
-Future<void> showTestForm(
+/// Функция открытия формы теста, возвращающая дату
+Future<DateTime?> showTestForm(
   BuildContext ctx,
   AppDatabase db,
   String aquariumId, {
   WaterTest? existing,
   String? presetTypeId,
 }) async {
-  await showWizardFormSheet(
+  final result = await showWizardFormSheet<DateTime?>(
     ctx,
     (context, wizard) => TestForm(
       db: db,
@@ -25,9 +31,10 @@ Future<void> showTestForm(
       wizard: wizard,
     ),
   );
+  return result;
 }
 
-class TestsTab extends StatelessWidget {
+class TestsTab extends StatefulWidget {
   final AppDatabase db;
   final String aquariumId;
   final bool showAll;
@@ -42,36 +49,360 @@ class TestsTab extends StatelessWidget {
   });
 
   @override
+  State<TestsTab> createState() => TestsTabState();
+}
+
+class TestsTabState extends State<TestsTab> {
+  DateTime? _forcedDate;
+
+  // === ФИЛЬТР ПО ТИПУ ТЕСТА ===
+  String? _filterTypeId;
+  String? _filterTypeName;
+
+  void navigateToDate(DateTime date) {
+    setState(() {
+      _forcedDate = date;
+    });
+  }
+
+  void _applyFilter(String typeId, String typeName) {
+    setState(() {
+      _filterTypeId = typeId;
+      _filterTypeName = typeName;
+      _forcedDate = null;
+    });
+  }
+
+  void _clearFilter() {
+    setState(() {
+      _filterTypeId = null;
+      _filterTypeName = null;
+    });
+  }
+
+  String _formatSignedRemaining(int seconds) {
+    final sign = seconds < 0 ? '-' : '';
+    final absSeconds = seconds.abs();
+    final m = absSeconds ~/ 60;
+    final s = absSeconds % 60;
+    return '$sign$m:${s.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _handleOpenForm({
+    WaterTest? existing,
+    String? presetTypeId,
+  }) async {
+    final newDate = await showTestForm(
+      context,
+      widget.db,
+      widget.aquariumId,
+      existing: existing,
+      presetTypeId: presetTypeId,
+    );
+    if (newDate != null && mounted) {
+      setState(() {
+        _forcedDate = newDate;
+      });
+    }
+  }
+
+  /// Открывает экран графика истории конкретного теста
+  void _openChart(String testTypeId, String testName) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TestHistoryChartScreen(
+          db: widget.db,
+          aquariumId: widget.aquariumId,
+          testTypeId: testTypeId,
+          testName: testName,
+        ),
+      ),
+    );
+  }
+
+  /// Останавливает таймер и сохраняет результат теста.
+  Future<void> _saveTestResult(
+    BuildContext ctx,
+    String testKey,
+    UheTestConfig config,
+    double resultValue,
+  ) async {
+    ActiveTestManager.instance.stopTest(testKey);
+
+    final types = await widget.db.watchTestTypes().first;
+
+    // Ищем тип по коду, а не по подстроке: 'pH5', 'FeCh', 'ПО' и т.п.
+    // Сначала точное совпадение кода, затем через алиасы движка.
+    String? typeId;
+    for (final t in types) {
+      final code = Catalog.splitTypeLabel(t.name).code.toUpperCase();
+      if (code == testKey.toUpperCase()) {
+        typeId = t.id;
+        break;
+      }
+    }
+    if (typeId == null) {
+      for (final t in types) {
+        if (UheEngine.resolveKey(t.name) == testKey) {
+          typeId = t.id;
+          break;
+        }
+      }
+    }
+    if (typeId == null) return;
+
+    final now = DateTime.now();
+    await widget.db.saveTest(
+      widget.aquariumId,
+      null,
+      typeId,
+      resultValue.toStringAsFixed(2),
+      now,
+    );
+
+    UiRefreshSignal.instance.triggerRefresh();
+
+    if (mounted) {
+      setState(() {
+        _forcedDate = now;
+      });
+    }
+
+    if (ctx.mounted) {
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${config.name}: ${resultValue.toStringAsFixed(2)} '
+            '${config.unit} сохранено',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  Future<void> _openTestTile(
+    BuildContext ctx,
+    String testKey,
+    UheTestConfig config,
+    bool isOverdue,
+  ) async {
+    if (isOverdue) {
+      ActiveTestManager.instance.stopTest(testKey);
+
+      final result = await Navigator.push<double>(
+        ctx,
+        MaterialPageRoute(
+          builder: (_) => UheColorComparisonScreen(
+            testName: testKey,
+            displayName: config.name,
+          ),
+        ),
+      );
+
+      if (result != null) {
+        await _saveTestResult(ctx, testKey, config, result);
+      }
+      return;
+    }
+
+    await Navigator.push(
+      ctx,
+      MaterialPageRoute(
+        builder: (_) => UheTimerScreen(
+          testName: config.name,
+          testKey: testKey,
+          onComplete: (double resultValue) async {
+            await _saveTestResult(ctx, testKey, config, resultValue);
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<WaterTestWithTypeName>>(
-      stream: db.watchTests(aquariumId),
+      stream: widget.db.watchTests(widget.aquariumId),
       builder: (_, snapshot) {
-        final items = snapshot.data ?? [];
+        final allHistoryItems = snapshot.data ?? [];
 
-        return EventTabView<WaterTestWithTypeName>(
-          items: items,
-          emptyMessage: 'Тестов пока нет',
-          showAll: showAll,
-          onShowAllChanged: onShowAllChanged,
-          getDate: (item) => item.test.testDate,
-          itemBuilder: (ctx, item) {
-            final parts = Catalog.splitTypeLabel(item.typeName);
+        final filteredItems = _filterTypeId == null
+            ? allHistoryItems
+            : allHistoryItems
+                .where((item) => item.test.testTypeId == _filterTypeId)
+                .toList();
 
-            return CompactEventTile(
-              leading: EventCodeLabel(text: parts.code),
-              title: parts.name.isEmpty ? parts.code : parts.name,
-              value: item.test.value,
-              onEdit: () => showTestForm(
-                ctx,
-                db,
-                aquariumId,
-                existing: item.test,
-              ),
-              onDelete: () => db.softDeleteTest(item.test.id),
+        return AnimatedBuilder(
+          animation: ActiveTestManager.instance,
+          builder: (ctx, __) {
+            final activeKeys = ActiveTestManager.instance.getActiveKeys();
+            final runningTests = activeKeys;
+
+            final bool effectiveShowAll =
+                _filterTypeId != null || widget.showAll;
+
+            final ValueChanged<bool> effectiveOnShowAllChanged =
+                _filterTypeId != null ? (_) {} : widget.onShowAllChanged;
+
+            return Column(
+              children: [
+                if (_filterTypeId != null) _buildFilterBanner(ctx),
+
+                // Бегущие тесты
+                if (runningTests.isNotEmpty) ...[
+                  ...runningTests
+                      .map((testKey) => _buildRunningTestTile(ctx, testKey)),
+                  Container(
+                    height: 8,
+                    color: Theme.of(ctx)
+                        .colorScheme
+                        .surfaceContainerHighest
+                        .withValues(alpha: 0.5),
+                  ),
+                ],
+
+                Expanded(
+                  child: EventTabView<WaterTestWithTypeName>(
+                    items: filteredItems,
+                    emptyMessage: _filterTypeId != null
+                        ? 'Нет записей по этому тесту'
+                        : 'Тестов пока нет',
+                    showAll: effectiveShowAll,
+                    onShowAllChanged: effectiveOnShowAllChanged,
+                    getDate: (item) => item.test.testDate,
+                    getItemLabel: (item) => item.typeName,
+                    forcedDate: _forcedDate,
+                    itemBuilder: (ctx, item) {
+                      final parts = Catalog.splitTypeLabel(item.typeName);
+                      return CompactEventTile(
+                        leading: EventCodeLabel(text: parts.code),
+                        title:
+                            parts.name.isEmpty ? parts.code : parts.name,
+                        value: item.test.value,
+                        onEdit: () => _handleOpenForm(existing: item.test),
+                        onDelete: () =>
+                            widget.db.softDeleteTest(item.test.id),
+                        onSortByType: () => _applyFilter(
+                          item.test.testTypeId,
+                          item.typeName,
+                        ),
+                        sortLabel: 'Динамика по ${parts.code}',
+                        onShowChart: () =>
+                            _openChart(item.test.testTypeId, item.typeName),
+                        chartLabel: 'График ${parts.code}',
+                      );
+                    },
+                  ),
+                ),
+              ],
             );
           },
         );
       },
+    );
+  }
+
+  Widget _buildFilterBanner(BuildContext ctx) {
+    final cs = Theme.of(ctx).colorScheme;
+    final parts = Catalog.splitTypeLabel(_filterTypeName ?? '');
+    final displayLabel =
+        parts.code.isNotEmpty ? parts.code : _filterTypeName!;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: cs.primaryContainer,
+        border: Border(bottom: BorderSide(color: cs.outlineVariant, width: 1)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.filter_list, size: 18, color: cs.onPrimaryContainer),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Показана динамика: $displayLabel',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: cs.onPrimaryContainer,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          TextButton.icon(
+            onPressed: _clearFilter,
+            icon: const Icon(Icons.close, size: 16),
+            label: const Text('Сбросить'),
+            style: TextButton.styleFrom(
+              foregroundColor: cs.onPrimaryContainer,
+              minimumSize: Size.zero,
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRunningTestTile(BuildContext ctx, String testKey) {
+    final config = UheEngine.configs[testKey];
+    if (config == null) return const SizedBox.shrink();
+
+    final remaining =
+        ActiveTestManager.instance.signedRemainingSeconds(testKey);
+    final isOverdue = remaining < 0;
+    final timeStr = _formatSignedRemaining(remaining);
+
+    return ListTile(
+      dense: true,
+      visualDensity: VisualDensity.compact,
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      leading: Icon(Icons.science, color: Theme.of(ctx).colorScheme.primary),
+      title: Text(
+        config.name,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(
+        'Идет реакция...',
+        style: TextStyle(
+          fontSize: 12,
+          color: Theme.of(ctx).colorScheme.outline,
+        ),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            timeStr,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              color: isOverdue
+                  ? Colors.redAccent
+                  : Theme.of(ctx).colorScheme.primary,
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            icon: Icon(
+              Icons.arrow_forward_ios,
+              size: 16,
+              color: isOverdue ? Colors.redAccent : null,
+            ),
+            onPressed: () =>
+                _openTestTile(ctx, testKey, config, isOverdue),
+          ),
+        ],
+      ),
+      onTap: () => _openTestTile(ctx, testKey, config, isOverdue),
     );
   }
 }

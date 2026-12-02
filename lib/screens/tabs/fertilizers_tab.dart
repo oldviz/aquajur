@@ -1,26 +1,22 @@
+// lib/screens/tabs/fertilizers_tab.dart
 import 'package:flutter/material.dart';
-
 import '../../core/catalog.dart';
 import '../../database/app_database.dart';
-import '../../database/tables.dart';
 import '../../widgets/compact_event_tile.dart';
 import '../../widgets/event_tab_view.dart';
 import '../../widgets/wizard_form_sheet.dart';
 import 'forms/fertilizer_form.dart';
 
-Future<void> showFertilizerForm(
+Future<DateTime?> showFertilizerForm(
   BuildContext ctx,
   AppDatabase db,
   String aquariumId, {
   FertilizerApplication? existing,
 }) async {
-  final aquarium = await (db.select(db.aquariums)
-        ..where((t) => t.id.equals(aquariumId)))
-      .getSingle();
+  final aquarium = await (db.select(db.aquariums)..where((t) => t.id.equals(aquariumId))).getSingle();
+  if (!ctx.mounted) return null;
 
-  if (!ctx.mounted) return;
-
-  await showWizardFormSheet(
+  final result = await showWizardFormSheet<DateTime?>(
     ctx,
     (context, wizard) => FertilizerForm(
       db: db,
@@ -30,40 +26,65 @@ Future<void> showFertilizerForm(
       wizard: wizard,
     ),
   );
+  return result;
 }
 
-class FertilizersTab extends StatelessWidget {
+class FertilizersTab extends StatefulWidget {
   final AppDatabase db;
   final String aquariumId;
   final bool showAll;
   final ValueChanged<bool> onShowAllChanged;
 
-  const FertilizersTab({
-    super.key,
-    required this.db,
-    required this.aquariumId,
-    required this.showAll,
-    required this.onShowAllChanged,
-  });
+  const FertilizersTab({super.key, required this.db, required this.aquariumId, required this.showAll, required this.onShowAllChanged});
+
+  @override
+  State<FertilizersTab> createState() => FertilizersTabState(); // ПУБЛИЧНОЕ ИМЯ
+}
+
+// ПУБЛИЧНЫЙ КЛАСС STATE
+class FertilizersTabState extends State<FertilizersTab> {
+  DateTime? _forcedDate;
+
+  // МЕТОД ДЛЯ ВЫЗОВА ИЗ РОДИТЕЛЯ
+  void navigateToDate(DateTime date) {
+    setState(() {
+      _forcedDate = date;
+    });
+  }
+
+  Future<void> _handleOpenForm({FertilizerApplication? existing}) async {
+    final newDate = await showFertilizerForm(
+      context, 
+      widget.db, 
+      widget.aquariumId, 
+      existing: existing,
+    );
+    
+    if (newDate != null && mounted) {
+      setState(() {
+        _forcedDate = newDate;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<FertilizerApplicationWithTypeName>>(
-      stream: db.watchFertilizers(aquariumId),
+      stream: widget.db.watchFertilizers(widget.aquariumId),
       builder: (_, snapshot) {
         final items = snapshot.data ?? [];
 
         return EventTabView<FertilizerApplicationWithTypeName>(
           items: items,
           emptyMessage: 'Удобрений пока нет',
-          showAll: showAll,
-          onShowAllChanged: onShowAllChanged,
+          showAll: widget.showAll,
+          onShowAllChanged: widget.onShowAllChanged,
           getDate: (item) => item.application.actionDate,
+          getItemLabel: (item) => item.typeName,
+          forcedDate: _forcedDate,
           itemBuilder: (ctx, item) {
             final parts = Catalog.splitTypeLabel(item.typeName);
-
-            final value =
-                '${item.application.dosage.toStringAsFixed(2)} мг/л\n(${item.application.totalAmount.toStringAsFixed(1)} всего)';
+            final value = '${item.application.dosage.toStringAsFixed(2)} мг/л\n(${item.application.totalAmount.toStringAsFixed(1)} всего)';
 
             return CompactEventTile(
               leading: EventCodeLabel(text: parts.code),
@@ -73,13 +94,8 @@ class FertilizersTab extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 fontSize: 12,
               ),
-              onEdit: () => showFertilizerForm(
-                ctx,
-                db,
-                aquariumId,
-                existing: item.application,
-              ),
-              onDelete: () => db.softDeleteFertilizer(item.application.id),
+              onEdit: () => _handleOpenForm(existing: item.application),
+              onDelete: () => widget.db.softDeleteFertilizer(item.application.id),
             );
           },
         );

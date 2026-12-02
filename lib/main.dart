@@ -1,49 +1,74 @@
+// lib/main.dart
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-
 import 'app.dart';
 import 'database/app_database.dart';
+import 'services/auto_sync_service.dart';
+import 'services/hydrobiont_filter_service.dart';
 import 'services/json_import_handler.dart';
+import 'services/screen_profile_service.dart';
+import 'services/test_visibility_service.dart';
 import 'services/theme_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Настройка системного UI
+  // Обе системные панели всегда видимы: статус-бар и навигация.
   await SystemChrome.setEnabledSystemUIMode(
     SystemUiMode.manual,
-    overlays: [SystemUiOverlay.top],
-  );
-
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      systemNavigationBarColor: Colors.transparent,
-      systemNavigationBarDividerColor: Colors.transparent,
-      systemNavigationBarIconBrightness: Brightness.light,
-    ),
+    overlays: SystemUiOverlay.values,
   );
 
   final db = AppDatabase();
   final navigatorKey = GlobalKey<NavigatorState>();
-  
-  ThemeService? themeService;
 
+  // Тема оформления
+  final themeService = ThemeService();
   try {
-    themeService = ThemeService();
     await themeService.init();
   } catch (e) {
     debugPrint('Ошибка инициализации темы: $e');
-    // Если тема не загрузилась, создадим сервис с дефолтным значением
-    // чтобы приложение не упало.
-    themeService = ThemeService(); 
+  }
+
+  // Видимость типов тестов
+  final testVisibilityService = TestVisibilityService();
+  try {
+    await testVisibilityService.init();
+  } catch (e) {
+    debugPrint('Ошибка инициализации видимости тестов: $e');
+  }
+
+  // Тип экрана для цветовых таблиц тестов UHE (IPS / AMOLED)
+  final screenProfileService = ScreenProfileService();
+  try {
+    await screenProfileService.init();
+  } catch (e) {
+    debugPrint('Ошибка инициализации профиля экрана: $e');
+  }
+
+  // Фильтр типов обитателей для сводки населения
+  final hydrobiontFilterService = HydrobiontFilterService();
+  try {
+    await hydrobiontFilterService.init();
+  } catch (e) {
+    debugPrint('Ошибка инициализации фильтра обитателей: $e');
   }
 
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider.value(value: themeService!),
+        ChangeNotifierProvider<ThemeService>.value(value: themeService),
+        ChangeNotifierProvider<TestVisibilityService>.value(
+          value: testVisibilityService,
+        ),
+        ChangeNotifierProvider<ScreenProfileService>.value(
+          value: screenProfileService,
+        ),
+        ChangeNotifierProvider<HydrobiontFilterService>.value(
+          value: hydrobiontFilterService,
+        ),
         Provider<AppDatabase>.value(value: db),
       ],
       child: AquariumApp(
@@ -53,9 +78,9 @@ Future<void> main() async {
     ),
   );
 
-  // Запускаем обработчик импорта отдельно
-  JsonImportHandler(
-    db: db,
-    navigatorKey: navigatorKey,
-  ).start();
+  // Обработчик импорта JSON из внешних приложений
+  JsonImportHandler(db: db, navigatorKey: navigatorKey).start();
+
+  // Автоматическая синхронизация (если сервер настроен в настройках)
+  unawaited(AutoSyncService.instance.init(db));
 }

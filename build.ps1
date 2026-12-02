@@ -2,8 +2,20 @@
     [string]$Device
 )
 
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$env:PYTHONIOENCODING = 'utf-8'
+
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
+
+$flutter = (Get-Command flutter -ErrorAction SilentlyContinue).Source
+if (-not $flutter) {
+    foreach ($c in @('C:\src\flutter\bin\flutter.bat')) {
+        if (Test-Path -LiteralPath $c) { $flutter = $c; break }
+    }
+}
+if (-not $flutter) { Write-Error 'flutter не найден'; exit 1 }
+Write-Host "Flutter: $flutter" -ForegroundColor Gray
 
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $pubspecPath = Join-Path $PSScriptRoot 'pubspec.yaml'
@@ -60,7 +72,7 @@ if ($newVersion -ne $oldVersion) {
 Write-Host ''
 Write-Host 'Сборка APK...' -ForegroundColor Yellow
 
-flutter build apk --release
+& $flutter build apk --release
 
 if ($LASTEXITCODE -ne 0) {
     Write-Error 'Ошибка сборки APK.'
@@ -75,6 +87,74 @@ if (-not (Test-Path -LiteralPath $apkPath)) {
 }
 
 Write-Host "APK собран: $apkPath" -ForegroundColor Green
+
+# ---------------------------------------------------------
+# НОВЫЙ БЛОК: Создание дампа проекта
+# ---------------------------------------------------------
+
+Write-Host ''
+Write-Host 'Генерация дампа проекта...' -ForegroundColor Magenta
+
+$dumpDir = Join-Path $PSScriptRoot 'dump'
+if (-not (Test-Path -LiteralPath $dumpDir)) {
+    New-Item -ItemType Directory -Path $dumpDir | Out-Null
+    Write-Host "Папка dump создана." -ForegroundColor Gray
+}
+
+$safeVersionForDump = ($newVersion -replace '[^0-9A-Za-z._-]', '-')
+$dumpFileName = "aquarium_journal-$safeVersionForDump-dump.txt"
+$dumpFilePath = Join-Path $dumpDir $dumpFileName
+
+# Начинаем формировать содержимое дампа
+$dumpContent = @()
+# Первая строка — идентификатор версии/файла
+$dumpContent += "// $dumpFileName"
+$dumpContent += "" # Пустая строка для читаемости
+
+$LibFolder = "lib"
+if (Test-Path -LiteralPath $LibFolder) {
+    # Получаем список всех .dart файлов в lib рекурсивно
+    $Files = Get-ChildItem -Path $LibFolder -Recurse -Filter *.dart | Sort-Object FullName
+    
+    foreach ($File in $Files) {
+        # Относительный путь от корня проекта
+        $RelativePath = $File.FullName.Replace((Get-Location).Path + "\", "")
+        
+        # Заголовок файла
+        $dumpContent += "=========================================="
+        $dumpContent += "FILE: $RelativePath"
+        $dumpContent += "=========================================="
+        $dumpContent += "" # Пустая строка перед кодом
+        
+        try {
+            # ИСПРАВЛЕНИЕ: Используем ReadAllText с явной кодировкой UTF-8 вместо Get-Content
+            # Это гарантирует правильное чтение кириллицы независимо от системной локали
+            $Content = [System.IO.File]::ReadAllText($File.FullName, $utf8NoBom)
+            
+            if ($null -ne $Content) {
+                $dumpContent += $Content
+            } else {
+                $dumpContent += "// FILE EMPTY OR BINARY"
+            }
+        } catch {
+            $dumpContent += "// ERROR READING FILE: $_"
+        }
+        $dumpContent += "" # Пустая строка между файлами
+    }
+} else {
+    $dumpContent += "// Папка lib не найдена!"
+}
+
+# Записываем всё в один проход для скорости и избегания проблем с блокировкой файла
+# Здесь тоже используем $utf8NoBom, чтобы сохранить результат в правильном формате
+[System.IO.File]::WriteAllLines($dumpFilePath, $dumpContent, $utf8NoBom)
+
+$fileSizeKB = [math]::Round((Get-Item $dumpFilePath).Length / 1KB, 1)
+Write-Host "Дамп сохранен: $dumpFilePath ($fileSizeKB KB)" -ForegroundColor Green
+
+# ---------------------------------------------------------
+# Конец блока создания дампа
+# ---------------------------------------------------------
 
 # ---------------------------------------------------------
 # Копируем APK с версией в имени файла
@@ -134,9 +214,9 @@ if (-not $adb) {
     Write-Warning 'adb не найден. Устанавливаю через flutter install, автозапуск будет пропущен.'
 
     if ($Device) {
-        flutter install --release -d $Device
+        & $flutter install --release -d $Device
     } else {
-        flutter install --release
+        & $flutter install --release
     }
 
     exit $LASTEXITCODE

@@ -1,7 +1,5 @@
 import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
-
 import 'type_label.dart';
 
 class WizardTypeOption {
@@ -25,6 +23,7 @@ class WizardTypeStep extends StatelessWidget {
   final String emptyMessage;
   final bool allowCreateNew;
   final VoidCallback? onCreateNew;
+  final VoidCallback? onOpenManager; // <--- ВОЗВРАЩЕН ПАРАМЕТР
   final ValueChanged<WizardTypeOption> onSelect;
   final VoidCallback? onClose;
 
@@ -37,6 +36,7 @@ class WizardTypeStep extends StatelessWidget {
     this.emptyMessage = 'Список пуст',
     this.allowCreateNew = false,
     this.onCreateNew,
+    this.onOpenManager, // <--- ВОЗВРАЩЕН ПАРАМЕТР
     this.onClose,
   });
 
@@ -87,7 +87,12 @@ class WizardTypeStep extends StatelessWidget {
       );
     }
 
-    final itemCount = options.length + (allowCreateNew ? 1 : 0);
+    // Расчет количества элементов: опции + (кнопка создания) + (кнопка менеджера)
+    int extraItems = 0;
+    if (allowCreateNew) extraItems++;
+    if (onOpenManager != null) extraItems++;
+
+    final itemCount = options.length + extraItems;
 
     if (itemCount == 0) {
       return Column(
@@ -109,8 +114,8 @@ class WizardTypeStep extends StatelessWidget {
     }
 
     final maxListHeight = math.min(
-      360.0,
-      MediaQuery.of(context).size.height * 0.45,
+      720.0,
+      MediaQuery.of(context).size.height * 0.65,
     );
 
     return Column(
@@ -122,23 +127,17 @@ class WizardTypeStep extends StatelessWidget {
           constraints: BoxConstraints(
             maxHeight: maxListHeight,
           ),
-          child: ListView.separated(
+          child: ListView.builder(
             shrinkWrap: true,
             padding: EdgeInsets.zero,
             physics: const ClampingScrollPhysics(),
             itemCount: itemCount,
-            separatorBuilder: (_, __) => Divider(
-              height: 1,
-              thickness: 1,
-              color: colorScheme.outlineVariant,
-            ),
             itemBuilder: (context, index) {
+              // 1. Обычные опции
               if (index < options.length) {
                 final option = options[index];
-
                 return ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 8),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                   visualDensity: const VisualDensity(vertical: -4),
                   leading: option.leading,
                   title: _buildTitle(option, colorScheme),
@@ -150,20 +149,50 @@ class WizardTypeStep extends StatelessWidget {
                 );
               }
 
-              return ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 8),
-                visualDensity: const VisualDensity(vertical: -4),
-                title: Text(
-                  '＋ Новый тип…',
-                  style: TextStyle(color: colorScheme.primary),
-                ),
-                trailing: Icon(
-                  Icons.add,
-                  color: colorScheme.primary,
-                ),
-                onTap: onCreateNew,
-              );
+              // Определяем индексы специальных кнопок
+              final createButtonIndex = options.length;
+              final managerButtonIndex = options.length + (allowCreateNew ? 1 : 0);
+
+              // 2. Кнопка "Новый тип..."
+              if (allowCreateNew && index == createButtonIndex) {
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  visualDensity: const VisualDensity(vertical: -4),
+                  title: Text(
+                    '＋ Новый тип…',
+                    style: TextStyle(color: colorScheme.primary),
+                  ),
+                  trailing: Icon(
+                    Icons.add,
+                    color: colorScheme.primary,
+                  ),
+                  onTap: onCreateNew,
+                );
+              }
+
+              // 3. Кнопка "Менеджер тестов"
+              if (onOpenManager != null && index == managerButtonIndex) {
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  visualDensity: const VisualDensity(vertical: -4),
+                  leading: Icon(Icons.tune, size: 20, color: colorScheme.onSurfaceVariant),
+                  title: Text(
+                    'Менеджер тестов',
+                    style: TextStyle(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  trailing: Icon(
+                    Icons.arrow_forward_ios,
+                    size: 14,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  onTap: onOpenManager,
+                );
+              }
+
+              return null;
             },
           ),
         ),
@@ -183,7 +212,6 @@ class WizardTypeStep extends StatelessWidget {
         ),
       );
     }
-
     return TypeDropdownItem(label: option.label);
   }
 }

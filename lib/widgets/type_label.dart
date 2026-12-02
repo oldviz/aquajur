@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-
-import '../core/app_colors.dart';
 import '../core/catalog.dart';
 
 /// Элемент выпадающего списка с выровненными колонками:
@@ -18,6 +16,7 @@ class TypeDropdownItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final parts = Catalog.splitTypeLabel(label);
 
     if (parts.code.isEmpty && parts.name.isEmpty) {
@@ -48,8 +47,8 @@ class TypeDropdownItem extends StatelessWidget {
             parts.code,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.accent,
+            style: TextStyle(
+              color: colorScheme.primary, // ИСПРАВЛЕНО
               fontWeight: FontWeight.w600,
             ),
           ),

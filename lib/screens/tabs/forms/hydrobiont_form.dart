@@ -1,8 +1,7 @@
+// lib/screens/tabs/forms/hydrobiont_form.dart
 import 'package:flutter/material.dart';
-
 import '../../../core/catalog.dart';
 import '../../../database/app_database.dart';
-import '../../../database/tables.dart';
 import '../../../widgets/form_helpers.dart';
 import '../../../widgets/hydrobiont_icons/hydrobiont_glyph.dart';
 import '../../../widgets/type_picker.dart';
@@ -14,12 +13,21 @@ class HydrobiontForm extends StatefulWidget {
   final Hydrobiont? existing;
   final WizardFormController wizard;
 
+  /// Предзаполнение при вызове из карточки вида:
+  /// тип, название и действие известны заранее.
+  final String? presetType;
+  final String? presetSpecies;
+  final String? presetAction;
+
   const HydrobiontForm({
     super.key,
     required this.db,
     required this.aquariumId,
     required this.wizard,
     this.existing,
+    this.presetType,
+    this.presetSpecies,
+    this.presetAction,
   });
 
   @override
@@ -37,36 +45,31 @@ class _HydrobiontFormState extends State<HydrobiontForm> {
   late String _action;
 
   late final TextEditingController _species = TextEditingController(
-    text: widget.existing?.species ?? '',
+    text: widget.existing?.species ?? widget.presetSpecies ?? '',
   );
-
   late final TextEditingController _qty = TextEditingController(
     text: widget.existing?.quantity.toString() ?? '1',
   );
 
   final FocusNode _speciesFocus = FocusNode();
+  final FocusNode _qtyFocus = FocusNode();
 
   late DateTime _date;
+
+  bool get _speciesPrefilled =>
+      widget.existing == null && (widget.presetSpecies ?? '').trim().isNotEmpty;
 
   @override
   void initState() {
     super.initState();
-
     _date = widget.existing?.actionDate ?? DateTime.now();
-    _action = widget.existing?.action ?? 'added';
-    _hType = widget.existing?.hydrobiontType ?? '';
+    _action = widget.existing?.action ?? widget.presetAction ?? 'added';
+    _hType = widget.existing?.hydrobiontType ?? widget.presetType ?? '';
 
-    _step = widget.existing == null
-        ? _HydrobiontStep.type
-        : _HydrobiontStep.details;
+    _step = _hType.isEmpty ? _HydrobiontStep.type : _HydrobiontStep.details;
 
     if (_step == _HydrobiontStep.details) {
-      if (_hType.isEmpty) {
-        _step = _HydrobiontStep.type;
-        widget.wizard.expectKeyboard(false);
-      } else {
-        _enterDetails();
-      }
+      _enterDetails();
     } else {
       widget.wizard.expectKeyboard(false);
     }
@@ -77,18 +80,19 @@ class _HydrobiontFormState extends State<HydrobiontForm> {
     _species.dispose();
     _qty.dispose();
     _speciesFocus.dispose();
+    _qtyFocus.dispose();
     super.dispose();
   }
 
   void _enterDetails() {
     widget.wizard.expectKeyboard(true);
-    requestFocusLater(context, _speciesFocus);
+    // Если название уже подставлено — сразу вводим количество.
+    requestFocusLater(context, _speciesPrefilled ? _qtyFocus : _speciesFocus);
   }
 
   void _goToTypeStep() {
     widget.wizard.expectKeyboard(false);
     FocusManager.instance.primaryFocus?.unfocus();
-
     setState(() {
       _step = _HydrobiontStep.type;
     });
@@ -99,14 +103,12 @@ class _HydrobiontFormState extends State<HydrobiontForm> {
       _hType = type;
       _step = _HydrobiontStep.details;
     });
-
     _enterDetails();
   }
 
   Future<void> _save() async {
     final quantity = int.tryParse(_qty.text.trim()) ?? 0;
     final species = _species.text.trim();
-
     if (species.isEmpty || quantity == 0) return;
 
     await widget.db.saveHydrobiont(
@@ -119,14 +121,17 @@ class _HydrobiontFormState extends State<HydrobiontForm> {
       _date,
     );
 
-    if (mounted) Navigator.pop(context);
+    if (mounted) {
+      // ВОЗВРАЩАЕМ ДАТУ СОЗДАНИЯ ЗАПИСИ ДЛЯ ПЕРЕКЛЮЧЕНИЯ ВКЛАДКИ
+      Navigator.pop(context, _date);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_step == _HydrobiontStep.type) {
-      final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = Theme.of(context).colorScheme;
 
+    if (_step == _HydrobiontStep.type) {
       return WizardTypeStep(
         title: 'Выберите тип обитателя',
         options: [
@@ -145,8 +150,6 @@ class _HydrobiontFormState extends State<HydrobiontForm> {
         onSelect: (option) => _selectType(option.id),
       );
     }
-
-    final colorScheme = Theme.of(context).colorScheme;
 
     return SingleChildScrollView(
       child: FormBody(
@@ -190,8 +193,9 @@ class _HydrobiontFormState extends State<HydrobiontForm> {
           ),
           NumberFormField(
             controller: _qty,
+            focusNode: _qtyFocus,
             label: 'Количество',
-            decimal: false,
+            decimal: false, // Целые числа для количества
           ),
           SegmentedButton<String>(
             segments: const [

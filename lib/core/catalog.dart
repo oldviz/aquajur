@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 class DefaultType {
   final String id;
   final String name;
-
   const DefaultType({
     required this.id,
     required this.name,
@@ -18,8 +17,22 @@ abstract final class Catalog {
     DefaultType(id: 'def_test_po4', name: 'PO4: Фосфаты'),
     DefaultType(id: 'def_test_gh', name: 'GH: Общая жёсткость'),
     DefaultType(id: 'def_test_kh', name: 'KH: Карбонатная жёсткость'),
+
+    // Один тест pH. Диапазон (5.0-9.0 / 6.0-8.0 / 7.6-8.6 / 7.4-9.2)
+    // выбирается переключателем внутри самого теста.
     DefaultType(id: 'def_test_ph', name: 'pH: Кислотность'),
+
     DefaultType(id: 'def_test_tds', name: 'TDS: Растворённые вещества'),
+    // === ПРОЧИЕ ТЕСТЫ ===
+    DefaultType(id: 'def_test_ca', name: 'Ca: Кальций'),
+    DefaultType(id: 'def_test_mg', name: 'Mg: Магний'),
+    DefaultType(id: 'def_test_fe', name: 'Fe: Железо'),
+    DefaultType(id: 'def_test_fech', name: 'FeCh: Хелатное железо'),
+    DefaultType(id: 'def_test_cl', name: 'Cl: Свободный хлор'),
+    DefaultType(id: 'def_test_cu', name: 'Cu: Медь'),
+    DefaultType(id: 'def_test_k', name: 'K: Калий'),
+    DefaultType(id: 'def_test_mn', name: 'Mn: Марганец'),
+    DefaultType(id: 'def_test_po', name: 'ПО: Перманентная окисляемость'),
   ];
 
   static const defaultFertilizerTypes = <DefaultType>[
@@ -49,13 +62,10 @@ abstract final class Catalog {
 
   static IconData maintenanceIcon(String type) {
     if (type.contains('Подмена')) return Icons.water_drop;
-
     if (type.contains('Сифонка') || type.contains('Грунт')) {
       return Icons.cleaning_services;
     }
-
     if (type.contains('Фильтр')) return Icons.filter_alt;
-
     return Icons.build;
   }
 
@@ -68,22 +78,18 @@ abstract final class Catalog {
   /// - `КОД Название`
   static ({String code, String name}) splitTypeLabel(String raw) {
     final value = raw.trim();
-
     if (value.isEmpty) {
       return (code: '', name: '');
     }
 
     final colon = value.indexOf(':');
-
     if (colon >= 0) {
       final code = value.substring(0, colon).trim();
       final name = value.substring(colon + 1).trim();
-
       return (code: code, name: name);
     }
 
     final dash = value.indexOf(' - ');
-
     if (dash > 0) {
       return (
         code: value.substring(0, dash).trim(),
@@ -92,7 +98,6 @@ abstract final class Catalog {
     }
 
     final space = value.indexOf(' ');
-
     if (space > 0) {
       return (
         code: value.substring(0, space).trim(),

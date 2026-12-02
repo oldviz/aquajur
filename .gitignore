@@ -1,3 +1,8 @@
+# Ключи подписи
+*.jks
+*.keystore
+android/key.properties
+
 # Miscellaneous
 *.class
 *.log
@@ -41,3 +46,22 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Dumps (рабочие файлы для отладки, не коммитим)
+dump/
+dump_project.ps1
+project_dump.txt
+aquarium_journal-*-dump.txt
+
+# DevTools
+devtools_options.yaml
+
+# Backups
+*.bak
+
+# Старые/служебные скрипты (если не нужны в репозитории)
+old_build.ps1
+test.ps1
+
+# Android build-артефакты (рекурсивно, не только в корне)
+**/build/

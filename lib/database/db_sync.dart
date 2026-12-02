@@ -1,3 +1,4 @@
+// lib/database/db_sync.dart
 part of 'app_database.dart';
 
 class _SyncTableTarget {
@@ -13,6 +14,11 @@ class _SyncTableTarget {
     required this.upsert,
   });
 }
+
+/// Общие настройки, которые синхронизируются между устройствами.
+/// Лежат в sync_meta, но в отличие от deviceId/lastSyncAt
+/// попадают в экспорт и на сервер.
+const _sharedMetaKeys = ['haBaseUrl', 'haToken'];
 
 extension DbSync on AppDatabase {
   List<String> get syncTables => [
@@ -31,20 +37,15 @@ extension DbSync on AppDatabase {
         aquariums.actualTableName: [
           aquariums.createdAt.name,
           aquariums.updatedAt.name,
+          aquariums.launchDate.name,
         ],
-        aquariumLights.actualTableName: [
-          aquariumLights.updatedAt.name,
-        ],
-        testTypes.actualTableName: [
-          testTypes.updatedAt.name,
-        ],
+        aquariumLights.actualTableName: [aquariumLights.updatedAt.name],
+        testTypes.actualTableName: [testTypes.updatedAt.name],
         waterTests.actualTableName: [
           waterTests.testDate.name,
           waterTests.updatedAt.name,
         ],
-        fertilizerTypes.actualTableName: [
-          fertilizerTypes.updatedAt.name,
-        ],
+        fertilizerTypes.actualTableName: [fertilizerTypes.updatedAt.name],
         fertilizerApplications.actualTableName: [
           fertilizerApplications.actionDate.name,
           fertilizerApplications.updatedAt.name,
@@ -67,9 +68,7 @@ extension DbSync on AppDatabase {
     final row = await (select(syncMeta)
           ..where((t) => t.key.equals('deviceId')))
         .getSingleOrNull();
-
     if (row != null) return row.value;
-
     final id = newId();
     await setMeta('deviceId', id);
     return id;
@@ -95,91 +94,194 @@ extension DbSync on AppDatabase {
     for (final t in syncTables) {
       final rows = await customSelect('SELECT * FROM "$t"').get();
       final cols = dateCols[t]!;
-
       out[t] = [
         for (final r in rows)
           {
             for (final e in r.data.entries)
               e.key: (cols.contains(e.key) && e.value is int)
                   ? DateTime.fromMillisecondsSinceEpoch(
-                          (e.value as int) * 1000,
-                        )
+                          (e.value as int) * 1000)
                       .toIso8601String()
                   : e.value,
           },
       ];
     }
+    // Общие настройки (сервер HA) — синхронизируются между устройствами.
+    // Ключи с пустыми значениями тоже передаются, чтобы очистка
+    // на одном устройстве применялась на остальных.
+    final shared = <String, dynamic>{};
+    for (final k in _sharedMetaKeys) {
+      shared[k] = await getMeta(k);
+    }
+    out['shared_meta'] = shared;
 
     return out;
   }
 
   Future<SyncReport> mergeBundle(Map<String, dynamic> bundle) async {
-    var ins = 0;
-    var upd = 0;
-    var skip = 0;
-
+    var ins = 0, upd = 0, skip = 0, skipNewer = 0, skipInvalid = 0;
+    final byTable = <String, TableSyncStats>{};
+    final changes = <SyncChange>[];
     final targets = _syncTargets();
+
+    // Справочники имён для человекочитаемого журнала.
+    final testTypeNames = <String, String>{
+      for (final t in await select(testTypes).get()) t.id: t.name,
+    };
+    final fertTypeNames = <String, String>{
+      for (final t in await select(fertilizerTypes).get()) t.id: t.name,
+    };
+    final aquariumNames = <String, String>{
+      for (final a in await select(aquariums).get()) a.id: a.name,
+    };
 
     await transaction(() async {
       for (final target in targets) {
+        var tIns = 0, tUpd = 0, tSkip = 0;
         final rows = (bundle[target.table] as List?) ?? const [];
 
         for (final raw in rows) {
           if (raw is! Map) {
-            skip++;
+            skip++; skipInvalid++; tSkip++;
             continue;
           }
-
           final row = Map<String, dynamic>.from(raw);
           final id = _asString(row[target.idColumn]);
-
           if (id.isEmpty) {
-            skip++;
+            skip++; skipInvalid++; tSkip++;
             continue;
           }
 
           final incoming = _asUnixSeconds(row[target.updatedAtColumn]);
-
           final existing = await customSelect(
-            'SELECT "${target.updatedAtColumn}" '
-            'FROM "${target.table}" '
-            'WHERE "${target.idColumn}" = ? '
-            'LIMIT 1',
+            'SELECT * FROM "${target.table}" '
+            'WHERE "${target.idColumn}" = ? LIMIT 1',
             variables: [Variable.withString(id)],
           ).get();
-
-          final local = existing.isEmpty
+          final localRow = existing.isEmpty ? null : existing.first.data;
+          final local = localRow == null
               ? null
-              : _asUnixSeconds(existing.first.data[target.updatedAtColumn]);
+              : _asUnixSeconds(localRow[target.updatedAtColumn]);
 
-          if (local == null) {
+          if (local == null || incoming > local) {
             await target.upsert(row);
-            ins++;
-          } else if (incoming > local) {
-            await target.upsert(row);
-            upd++;
+            final isDelete = _asBool(row['deleted']);
+            final op = isDelete
+                ? 'delete'
+                : (local == null ? 'add' : 'update');
+
+            changes.add(SyncChange(
+              table: target.table,
+              recordId: id,
+              operation: op,
+              summary: describeSyncRow(
+                target.table,
+                row,
+                testTypeNames: testTypeNames,
+                fertTypeNames: fertTypeNames,
+                aquariumNames: aquariumNames,
+              ),
+              previous: localRow == null
+                  ? null
+                  : describeSyncRow(
+                      target.table,
+                      localRow,
+                      testTypeNames: testTypeNames,
+                      fertTypeNames: fertTypeNames,
+                      aquariumNames: aquariumNames,
+                    ),
+            ));
+
+            if (local == null) { ins++; tIns++; } else { upd++; tUpd++; }
           } else {
-            skip++;
+            skip++; skipNewer++; tSkip++;
           }
+        }
+
+        if (tIns > 0 || tUpd > 0 || tSkip > 0) {
+          byTable[target.table] = TableSyncStats(
+            inserted: tIns, updated: tUpd, skipped: tSkip,
+          );
         }
       }
     });
 
-    // После импорта автоматически убираем возможные дубли типов по названию.
+    // Общие настройки: применяем только известные ключи.
+    // Старые бэкапы без 'shared_meta' ничего не трогают.
+    final shared = bundle['shared_meta'];
+    if (shared is Map) {
+      var sharedChanged = false;
+      for (final key in _sharedMetaKeys) {
+        if (!shared.containsKey(key)) continue;
+        final incomingValue = shared[key]?.toString() ?? '';
+        final localValue = await getMeta(key) ?? '';
+        if (incomingValue != localValue) {
+          await setMeta(key, incomingValue);
+          sharedChanged = true;
+        }
+      }
+      if (sharedChanged) {
+        changes.add(const SyncChange(
+          table: 'shared_meta',
+          recordId: 'shared',
+          operation: 'update',
+          summary: 'Общие настройки (сервер Home Assistant)',
+        ));
+      }
+    }
+
     await dedupeTypeNames();
 
-    return SyncReport(ins, upd, skip);
+    return SyncReport(
+      ins, upd, skip,
+      skippedNewerLocal: skipNewer,
+      skippedInvalid: skipInvalid,
+      byTable: byTable,
+      changes: changes,
+    );
   }
 
   List<_SyncTableTarget> _syncTargets() {
     return [
-      _SyncTableTarget(
+        _SyncTableTarget(
         table: aquariums.actualTableName,
         idColumn: aquariums.id.name,
         updatedAtColumn: aquariums.updatedAt.name,
         upsert: (row) async {
+          final id = _asString(row[aquariums.id.name]);
+          final localRow = await getAquariumById(id);
+
+          var companion = _aquariumFromRow(row);
+
+          if (localRow != null) {
+            // Защищаем локальные значения ТОЛЬКО если во входящем наборе
+            // вообще нет колонки (бэкап со старой версии).
+            // Колонка есть, но пустая = осознанная очистка — применяем.
+            if (!row.containsKey(aquariums.haBaseUrl.name) &&
+                localRow.haBaseUrl != null &&
+                localRow.haBaseUrl!.isNotEmpty) {
+              companion = companion.copyWith(
+                haBaseUrl: Value(localRow.haBaseUrl),
+              );
+            }
+            if (!row.containsKey(aquariums.haAccessToken.name) &&
+                localRow.haAccessToken != null &&
+                localRow.haAccessToken!.isNotEmpty) {
+              companion = companion.copyWith(
+                haAccessToken: Value(localRow.haAccessToken),
+              );
+            }
+            if (!row.containsKey(aquariums.haTempEntityId.name) &&
+                localRow.haTempEntityId != null &&
+                localRow.haTempEntityId!.isNotEmpty) {
+              companion = companion.copyWith(
+                haTempEntityId: Value(localRow.haTempEntityId),
+              );
+            }
+          }
+
           await into(aquariums).insert(
-            _aquariumFromRow(row),
+            companion,
             mode: InsertMode.insertOrReplace,
           );
         },
@@ -189,8 +291,25 @@ extension DbSync on AppDatabase {
         idColumn: aquariumLights.id.name,
         updatedAtColumn: aquariumLights.updatedAt.name,
         upsert: (row) async {
+          var companion = _lightFromRow(row);
+
+          // Старые бэкапы не знают колонку выключателя — не затираем её.
+          if (!row.containsKey(aquariumLights.haSwitchEntityId.name)) {
+            final lightId = _asString(row[aquariumLights.id.name]);
+            final local = await (select(aquariumLights)
+                  ..where((t) => t.id.equals(lightId)))
+                .getSingleOrNull();
+            if (local != null &&
+                local.haSwitchEntityId != null &&
+                local.haSwitchEntityId!.isNotEmpty) {
+              companion = companion.copyWith(
+                haSwitchEntityId: Value(local.haSwitchEntityId),
+              );
+            }
+          }
+
           await into(aquariumLights).insert(
-            _lightFromRow(row),
+            companion,
             mode: InsertMode.insertOrReplace,
           );
         },
@@ -199,78 +318,52 @@ extension DbSync on AppDatabase {
         table: testTypes.actualTableName,
         idColumn: testTypes.id.name,
         updatedAtColumn: testTypes.updatedAt.name,
-        upsert: (row) async {
-          await into(testTypes).insert(
-            _testTypeFromRow(row),
-            mode: InsertMode.insertOrReplace,
-          );
-        },
+        upsert: (row) async => into(testTypes)
+            .insert(_testTypeFromRow(row), mode: InsertMode.insertOrReplace),
       ),
       _SyncTableTarget(
         table: waterTests.actualTableName,
         idColumn: waterTests.id.name,
         updatedAtColumn: waterTests.updatedAt.name,
-        upsert: (row) async {
-          await into(waterTests).insert(
-            _waterTestFromRow(row),
-            mode: InsertMode.insertOrReplace,
-          );
-        },
+        upsert: (row) async => into(waterTests)
+            .insert(_waterTestFromRow(row), mode: InsertMode.insertOrReplace),
       ),
       _SyncTableTarget(
         table: fertilizerTypes.actualTableName,
         idColumn: fertilizerTypes.id.name,
         updatedAtColumn: fertilizerTypes.updatedAt.name,
-        upsert: (row) async {
-          await into(fertilizerTypes).insert(
-            _fertilizerTypeFromRow(row),
-            mode: InsertMode.insertOrReplace,
-          );
-        },
+        upsert: (row) async => into(fertilizerTypes)
+            .insert(_fertilizerTypeFromRow(row), mode: InsertMode.insertOrReplace),
       ),
       _SyncTableTarget(
         table: fertilizerApplications.actualTableName,
         idColumn: fertilizerApplications.id.name,
         updatedAtColumn: fertilizerApplications.updatedAt.name,
-        upsert: (row) async {
-          await into(fertilizerApplications).insert(
+        upsert: (row) async => into(fertilizerApplications).insert(
             _fertilizerApplicationFromRow(row),
-            mode: InsertMode.insertOrReplace,
-          );
-        },
+            mode: InsertMode.insertOrReplace),
       ),
       _SyncTableTarget(
         table: maintenanceRecords.actualTableName,
         idColumn: maintenanceRecords.id.name,
         updatedAtColumn: maintenanceRecords.updatedAt.name,
-        upsert: (row) async {
-          await into(maintenanceRecords).insert(
+        upsert: (row) async => into(maintenanceRecords).insert(
             _maintenanceRecordFromRow(row),
-            mode: InsertMode.insertOrReplace,
-          );
-        },
+            mode: InsertMode.insertOrReplace),
       ),
       _SyncTableTarget(
         table: hydrobionts.actualTableName,
         idColumn: hydrobionts.id.name,
         updatedAtColumn: hydrobionts.updatedAt.name,
-        upsert: (row) async {
-          await into(hydrobionts).insert(
-            _hydrobiontFromRow(row),
-            mode: InsertMode.insertOrReplace,
-          );
-        },
+        upsert: (row) async => into(hydrobionts)
+            .insert(_hydrobiontFromRow(row), mode: InsertMode.insertOrReplace),
       ),
       _SyncTableTarget(
         table: notes.actualTableName,
         idColumn: notes.id.name,
         updatedAtColumn: notes.updatedAt.name,
-        upsert: (row) async {
-          await into(notes).insert(
-            _noteFromRow(row),
-            mode: InsertMode.insertOrReplace,
-          );
-        },
+        upsert: (row) async => into(notes)
+            .insert(_noteFromRow(row), mode: InsertMode.insertOrReplace),
       ),
     ];
   }
@@ -283,6 +376,14 @@ extension DbSync on AppDatabase {
       lengthCm: _asDouble(row[aquariums.lengthCm.name]),
       widthCm: _asDouble(row[aquariums.widthCm.name]),
       heightCm: _asDouble(row[aquariums.heightCm.name]),
+      glassThicknessMm: Value(_asDouble(row[aquariums.glassThicknessMm.name])),
+      airGapCm: Value(_asDouble(row[aquariums.airGapCm.name])),
+      substrateHeightCm: Value(_asDouble(row[aquariums.substrateHeightCm.name])),
+      substrateDisplacementFactor:
+          Value(_asDouble(row[aquariums.substrateDisplacementFactor.name])),
+      haBaseUrl: Value(_asStringOrNull(row[aquariums.haBaseUrl.name])),
+      haAccessToken: Value(_asStringOrNull(row[aquariums.haAccessToken.name])),
+      haTempEntityId: Value(_asStringOrNull(row[aquariums.haTempEntityId.name])),
       launchDate: Value(_asNullableDate(row[aquariums.launchDate.name])),
       createdAt: _asDate(row[aquariums.createdAt.name]),
       updatedAt: _asDate(row[aquariums.updatedAt.name]),
@@ -298,6 +399,7 @@ extension DbSync on AppDatabase {
       powerW: _asDouble(row[aquariumLights.powerW.name]),
       startTime: _asString(row[aquariumLights.startTime.name]),
       endTime: _asString(row[aquariumLights.endTime.name]),
+      haSwitchEntityId: Value(_asStringOrNull(row[aquariumLights.haSwitchEntityId.name])),
       updatedAt: _asDate(row[aquariumLights.updatedAt.name]),
       deleted: Value(_asBool(row[aquariumLights.deleted.name])),
     );
@@ -336,8 +438,7 @@ extension DbSync on AppDatabase {
   }
 
   FertilizerApplicationsCompanion _fertilizerApplicationFromRow(
-    Map<String, dynamic> row,
-  ) {
+      Map<String, dynamic> row) {
     return FertilizerApplicationsCompanion.insert(
       id: _asString(row[fertilizerApplications.id.name]),
       aquariumId: _asString(row[fertilizerApplications.aquariumId.name]),
@@ -352,8 +453,7 @@ extension DbSync on AppDatabase {
   }
 
   MaintenanceRecordsCompanion _maintenanceRecordFromRow(
-    Map<String, dynamic> row,
-  ) {
+      Map<String, dynamic> row) {
     return MaintenanceRecordsCompanion.insert(
       id: _asString(row[maintenanceRecords.id.name]),
       aquariumId: _asString(row[maintenanceRecords.aquariumId.name]),
@@ -401,15 +501,12 @@ int _asInt(dynamic value) {
   if (value is int) return value;
   if (value is bool) return value ? 1 : 0;
   if (value is num) return value.toInt();
-
   if (value is String) {
     final asInt = int.tryParse(value);
     if (asInt != null) return asInt;
-
     final asNum = num.tryParse(value.replaceAll(',', '.'));
     if (asNum != null) return asNum.toInt();
   }
-
   return 0;
 }
 
@@ -418,99 +515,78 @@ double _asDouble(dynamic value) {
   if (value is int) return value.toDouble();
   if (value is bool) return value ? 1.0 : 0.0;
   if (value is num) return value.toDouble();
-
   if (value is String) {
     final parsed = double.tryParse(value.replaceAll(',', '.'));
     if (parsed != null) return parsed;
   }
-
   return 0.0;
 }
 
 bool _asBool(dynamic value) {
   if (value is bool) return value;
   if (value is num) return value != 0;
-
   if (value is String) {
-    final normalized = value.trim().toLowerCase();
-    return normalized == '1' ||
-        normalized == 'true' ||
-        normalized == 'yes' ||
-        normalized == 'да';
+    final n = value.trim().toLowerCase();
+    return n == '1' || n == 'true' || n == 'yes' || n == 'да';
   }
-
   return false;
 }
 
 DateTime _asDate(dynamic value) {
   if (value == null) return DateTime.now();
   if (value is DateTime) return value;
-
   if (value is int) {
     final ms = value > 100000000000 ? value : value * 1000;
     return DateTime.fromMillisecondsSinceEpoch(ms);
   }
-
   if (value is num) {
-    final asInt = value.toInt();
-    final ms = asInt > 100000000000 ? asInt : asInt * 1000;
+    final i = value.toInt();
+    final ms = i > 100000000000 ? i : i * 1000;
     return DateTime.fromMillisecondsSinceEpoch(ms);
   }
-
   if (value is String) {
     final parsed = DateTime.tryParse(value);
     if (parsed != null) return parsed;
-
     final asNum = num.tryParse(value.replaceAll(',', '.'));
     if (asNum != null) {
-      final asInt = asNum.toInt();
-      final ms = asInt > 100000000000 ? asInt : asInt * 1000;
+      final i = asNum.toInt();
+      final ms = i > 100000000000 ? i : i * 1000;
       return DateTime.fromMillisecondsSinceEpoch(ms);
     }
   }
-
   return DateTime.now();
 }
 
 DateTime? _asNullableDate(dynamic value) {
   if (value == null) return null;
-
   if (value is String && value.trim().isEmpty) return null;
-
   if (value is int && value == 0) return null;
   if (value is num && value == 0) return null;
-
   return _asDate(value);
 }
 
 int _asUnixSeconds(dynamic value) {
   if (value == null) return 0;
-
-  if (value is DateTime) {
-    return value.millisecondsSinceEpoch ~/ 1000;
-  }
-
-  if (value is int) {
-    return value > 100000000000 ? value ~/ 1000 : value;
-  }
-
+  if (value is DateTime) return value.millisecondsSinceEpoch ~/ 1000;
+  if (value is int) return value > 100000000000 ? value ~/ 1000 : value;
   if (value is num) {
-    final asInt = value.toInt();
-    return asInt > 100000000000 ? asInt ~/ 1000 : asInt;
+    final i = value.toInt();
+    return i > 100000000000 ? i ~/ 1000 : i;
   }
-
   if (value is String) {
     final parsed = DateTime.tryParse(value);
-    if (parsed != null) {
-      return parsed.millisecondsSinceEpoch ~/ 1000;
-    }
-
+    if (parsed != null) return parsed.millisecondsSinceEpoch ~/ 1000;
     final asNum = num.tryParse(value.replaceAll(',', '.'));
     if (asNum != null) {
-      final asInt = asNum.toInt();
-      return asInt > 100000000000 ? asInt ~/ 1000 : asInt;
+      final i = asNum.toInt();
+      return i > 100000000000 ? i ~/ 1000 : i;
     }
   }
-
   return 0;
+}
+
+String? _asStringOrNull(dynamic value) {
+  if (value == null) return null;
+  final str = _asString(value);
+  return str.isEmpty ? null : str;
 }

@@ -1,9 +1,10 @@
+// lib/database/db_migrations.dart
 part of 'app_database.dart';
 
 extension DbMigrations on AppDatabase {
+  /// Начальное наполнение справочников при создании новой БД.
   Future<void> seedDefaults() async {
     final now = DateTime.now();
-
     for (final type in Catalog.defaultTestTypes) {
       await into(testTypes).insert(
         TestTypesCompanion.insert(
@@ -15,7 +16,6 @@ extension DbMigrations on AppDatabase {
         mode: InsertMode.insertOrIgnore,
       );
     }
-
     for (final type in Catalog.defaultFertilizerTypes) {
       await into(fertilizerTypes).insert(
         FertilizerTypesCompanion.insert(
@@ -29,121 +29,24 @@ extension DbMigrations on AppDatabase {
     }
   }
 
-  Future<void> resetSchema(Migrator m) async {
-    final tablesToDrop = <String>[
-      notes.actualTableName,
-      'notes',
-
-      hydrobionts.actualTableName,
-      'hydrobionts',
-
-      maintenanceRecords.actualTableName,
-      'maintenance_records',
-      'maintenanceRecords',
-
-      fertilizerApplications.actualTableName,
-      'fertilizer_applications',
-      'fertilizerApplications',
-
-      waterTests.actualTableName,
-      'water_tests',
-      'waterTests',
-
-      aquariumLights.actualTableName,
-      'aquarium_lights',
-      'aquariumLights',
-
-      'water_changes',
-      'waterChanges',
-
-      fertilizerTypes.actualTableName,
-      'fertilizer_types',
-      'fertilizerTypes',
-
-      testTypes.actualTableName,
-      'test_types',
-      'testTypes',
-
-      aquariums.actualTableName,
-      'aquariums',
-
-      syncMeta.actualTableName,
-      'sync_meta',
-      'syncMeta',
-    ];
-
-    for (final table in tablesToDrop) {
-      await m.database.customStatement('DROP TABLE IF EXISTS "$table"');
-    }
-
-    await m.createAll();
-    await seedDefaults();
-  }
-
-  /// Обновляет старые метки до единого формата `КОД: Название`.
-  Future<void> migrateLegacyLabels() async {
-    final testTable = testTypes.actualTableName;
-    final fertilizerTable = fertilizerTypes.actualTableName;
-
-    // Старые тесты вида:
-    // NH - Аммиак / Аммоний
-    // превращаем в:
-    // NH: Аммиак / Аммоний
-    await customStatement(
-      'UPDATE "$testTable" '
-      'SET "name" = replace("name", ?, ?) '
-      'WHERE "name" LIKE ? AND "name" NOT LIKE ?',
-      [' - ', ': ', '% - %', '%:%'],
-    );
-
-    // Известные старые удобрения.
-    const fertilizerReplacements = <String, String>{
-      'NPK Макро': 'NPK: Макро',
-      'Микро': 'MICRO: Микроэлементы',
-      'Fe Железо': 'Fe: Железо',
-      'K Калий': 'K: Калий',
-      'C Углерод': 'C: Углерод',
-    };
-
-    for (final entry in fertilizerReplacements.entries) {
-      await customStatement(
-        'UPDATE "$fertilizerTable" SET "name" = ? WHERE "name" = ?',
-        [entry.value, entry.key],
-      );
-    }
-
-    // Универсальная конвертация для удобрений вида:
-    // CODE Name
-    // в:
-    // CODE: Name
-    await customStatement(
-      'UPDATE "$fertilizerTable" '
-      'SET "name" = '
-      'substr("name", 1, instr("name", ?) - 1) || ? || '
-      'substr("name", instr("name", ?) + 1) '
-      'WHERE "name" NOT LIKE ? AND instr("name", ?) > 0',
-      [' ', ': ', ' ', '%:%', ' '],
-    );
-  }
-
-  /// Удаляет дубликаты типов тестов и удобрений по названию.
-  ///
-  /// Оставляет одну запись на каждое название, предпочитая не удалённые записи.
+  /// Убирает дубли типов по названию.
+  /// Вызывается из mergeBundle после импорта/синхронизации — НЕ удалять.
   Future<void> dedupeTypeNames() async {
     await _dedupeTypeTable(
       typeTable: testTypes.actualTableName,
       typeId: testTypes.id.name,
       typeName: testTypes.name.name,
       typeDeleted: testTypes.deleted.name,
+      typeUpdatedAt: testTypes.updatedAt.name,
       childTable: waterTests.actualTableName,
       childFK: waterTests.testTypeId.name,
     );
-
     await _dedupeTypeTable(
       typeTable: fertilizerTypes.actualTableName,
       typeId: fertilizerTypes.id.name,
       typeName: fertilizerTypes.name.name,
       typeDeleted: fertilizerTypes.deleted.name,
+      typeUpdatedAt: fertilizerTypes.updatedAt.name,
       childTable: fertilizerApplications.actualTableName,
       childFK: fertilizerApplications.fertilizerTypeId.name,
     );
@@ -154,10 +57,11 @@ extension DbMigrations on AppDatabase {
     required String typeId,
     required String typeName,
     required String typeDeleted,
+    required String typeUpdatedAt,
     required String childTable,
     required String childFK,
   }) async {
-    // Сначала переводим все дочерние записи на canonical id для каждого name.
+    // 1. Переводим записи на "канонический" тип с тем же названием.
     await customStatement('''
       UPDATE "$childTable"
       SET "$childFK" = (
@@ -176,20 +80,27 @@ extension DbMigrations on AppDatabase {
       );
     ''');
 
-    // Затем удаляем все дублирующиеся type-записи.
+    // 2. Дубли помечаем удалёнными (tombstone), а НЕ стираем физически.
+    // Иначе сервер при каждой синхронизации возвращает их обратно,
+    // и счётчик "добавлено" растёт бесконечно.
+    final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
     await customStatement('''
-      DELETE FROM "$typeTable"
-      WHERE "$typeId" NOT IN (
-        SELECT keep."$typeId"
-        FROM "$typeTable" keep
-        WHERE keep."$typeId" = (
-          SELECT t2."$typeId"
-          FROM "$typeTable" t2
-          WHERE t2."$typeName" = keep."$typeName"
-          ORDER BY t2."$typeDeleted" ASC, t2."$typeId" ASC
-          LIMIT 1
-        )
-      );
-    ''');
+      UPDATE "$typeTable"
+      SET "$typeDeleted" = 1,
+          "$typeUpdatedAt" = ?
+      WHERE "$typeDeleted" = 0
+        AND "$typeId" NOT IN (
+          SELECT keep."$typeId"
+          FROM "$typeTable" keep
+          WHERE keep."$typeId" = (
+            SELECT t2."$typeId"
+            FROM "$typeTable" t2
+            WHERE t2."$typeName" = keep."$typeName"
+            ORDER BY t2."$typeDeleted" ASC, t2."$typeId" ASC
+            LIMIT 1
+          )
+        );
+    ''', [nowSeconds]);
   }
 }

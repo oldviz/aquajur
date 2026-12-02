@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../database/app_database.dart';
-import '../../../database/tables.dart';
 import '../../../widgets/form_helpers.dart';
 import '../../../widgets/wizard_form_sheet.dart';
 
@@ -59,7 +58,10 @@ class _NoteFormState extends State<NoteForm> {
       _date,
     );
 
-    if (mounted) Navigator.pop(context);
+    if (mounted) {
+      // ВОЗВРАЩАЕМ ДАТУ СОЗДАНИЯ ЗАПИСИ ДЛЯ ПЕРЕКЛЮЧЕНИЯ ВКЛАДКИ
+      Navigator.pop(context, _date); 
+    }
   }
 
   @override

@@ -1,11 +1,8 @@
+// lib/widgets/wizard_form_sheet.dart
 import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 /// Контроллер пошаговой формы.
-///
-/// Позволяет внутренней форме сообщить внешней шторке,
-/// что сейчас ожидается клавиатура.
 class WizardFormController {
   final ValueNotifier<bool> keyboardExpected = ValueNotifier<bool>(false);
 
@@ -19,17 +16,14 @@ class WizardFormController {
 }
 
 /// Показывает пошаговую нижнюю шторку.
-///
-/// Первый шаг обычно — выбор типа.
-/// Второй шаг — поля ввода.
-Future<void> showWizardFormSheet(
+/// Возвращает результат T?, если форма была закрыта с помощью Navigator.pop(result).
+Future<T?> showWizardFormSheet<T>(
   BuildContext ctx,
   Widget Function(BuildContext context, WizardFormController wizard) builder,
 ) async {
   final controller = WizardFormController();
-
   try {
-    await showModalBottomSheet(
+    return await showModalBottomSheet<T>(
       context: ctx,
       isScrollControlled: true,
       isDismissible: true,
@@ -66,7 +60,6 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
   @override
   void initState() {
     super.initState();
-
     _maxKeyboardBottom = _WizardFormContainer._rememberedKeyboardBottom;
     widget.controller.keyboardExpected.addListener(_onExpectedChanged);
   }
@@ -87,7 +80,6 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final colorScheme = Theme.of(context).colorScheme;
-
     final currentKeyboardBottom = mq.viewInsets.bottom;
     final systemBottom = mq.viewPadding.bottom;
 
@@ -99,10 +91,8 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
     final expectedKeyboard = widget.controller.keyboardExpected.value;
 
     double targetBottom;
-
     if (expectedKeyboard) {
       final hint = _maxKeyboardBottom > 0 ? _maxKeyboardBottom : 300.0;
-
       targetBottom = math.max(
         systemBottom,
         math.max(currentKeyboardBottom, hint),
@@ -126,7 +116,6 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
         ),
         child: Container(
           decoration: BoxDecoration(
-            // ИСПРАВЛЕНО: surface вместо жесткого цвета
             color: colorScheme.surface,
             borderRadius: const BorderRadius.vertical(
               top: Radius.circular(16),

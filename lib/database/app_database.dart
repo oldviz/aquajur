@@ -1,15 +1,12 @@
+// lib/database/app_database.dart
 import 'package:drift/drift.dart';
-
-// Условный импорт: для Android/iOS берётся native, для Web — web
 import 'connection_native.dart'
     if (dart.library.js_interop) 'connection_web.dart';
-
 import '../core/catalog.dart';
 import '../core/util.dart';
 import 'tables.dart';
 
 part 'app_database.g.dart';
-
 part 'db_models.dart';
 part 'db_migrations.dart';
 part 'db_sync.dart';
@@ -38,8 +35,26 @@ part 'db_notes.dart';
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(openConnection());
 
+  /// 12 — базовая схема.
+  /// 13 — колонка ha_switch_entity_id у светильников.
+  /// 14 — узкие диапазоны pH отдельными типами (промежуточный вариант).
+  /// 15 — universal pH был переименован в «pH 5-9».
+  /// 16 — снова ОДИН тест «pH: Кислотность»; диапазоны выбираются
+  ///      переключателем внутри теста, отдельные типы pH удалены,
+  ///      их измерения перенесены на единый pH.
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 16;
+
+  /// Имя единого теста pH. Должно совпадать с Catalog.
+  static const String phTypeName = 'pH: Кислотность';
+
+  /// Типы pH, которые больше не используются.
+  static const List<String> obsoletePhTypeIds = [
+    'def_test_ph5',
+    'def_test_ph6',
+    'def_test_ph7',
+    'def_test_ph8',
+  ];
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -48,16 +63,107 @@ class AppDatabase extends _$AppDatabase {
           await seedDefaults();
         },
         onUpgrade: (m, from, to) async {
-          if (from < 6) {
-            await resetSchema(m);
+          if (from < 13) {
+            await m.addColumn(aquariumLights, aquariumLights.haSwitchEntityId);
           }
 
-          if (from < 7) {
-            await migrateLegacyLabels();
+          if (from < 14) {
+            final now = DateTime.now();
+            for (final type in Catalog.defaultTestTypes) {
+              if (!type.id.startsWith('def_test_ph')) continue;
+              await into(testTypes).insert(
+                TestTypesCompanion.insert(
+                  id: type.id,
+                  name: type.name,
+                  isDefault: true,
+                  updatedAt: now,
+                ),
+                mode: InsertMode.insertOrIgnore,
+              );
+            }
           }
 
-          if (from < 8) {
-            await dedupeTypeNames();
+          if (from < 15) {
+            final now = DateTime.now();
+            await into(testTypes).insert(
+              TestTypesCompanion.insert(
+                id: 'def_test_ph',
+                name: 'pH 5-9: Кислотность',
+                isDefault: true,
+                updatedAt: now,
+              ),
+              mode: InsertMode.insertOrIgnore,
+            );
+            await (update(testTypes)
+                  ..where((t) => t.id.equals('def_test_ph')))
+                .write(
+              TestTypesCompanion(
+                name: const Value('pH 5-9: Кислотность'),
+                updatedAt: Value(now),
+              ),
+            );
+            await (update(waterTests)
+                  ..where((t) => t.testTypeId.equals('def_test_ph5')))
+                .write(
+              WaterTestsCompanion(
+                testTypeId: const Value('def_test_ph'),
+                updatedAt: Value(now),
+              ),
+            );
+            await (update(testTypes)
+                  ..where((t) => t.id.equals('def_test_ph5')))
+                .write(
+              TestTypesCompanion(
+                deleted: const Value(true),
+                updatedAt: Value(now),
+              ),
+            );
+          }
+
+          if (from < 16) {
+            final now = DateTime.now();
+
+            // 1. Единый тест pH должен существовать и быть активным.
+            await into(testTypes).insert(
+              TestTypesCompanion.insert(
+                id: 'def_test_ph',
+                name: phTypeName,
+                isDefault: true,
+                updatedAt: now,
+              ),
+              mode: InsertMode.insertOrIgnore,
+            );
+            await (update(testTypes)
+                  ..where((t) => t.id.equals('def_test_ph')))
+                .write(
+              TestTypesCompanion(
+                name: const Value(phTypeName),
+                deleted: const Value(false),
+                updatedAt: Value(now),
+              ),
+            );
+
+            // 2. Все измерения узких диапазонов переносим на единый pH,
+            // чтобы история не потерялась.
+            await (update(waterTests)
+                  ..where((t) => t.testTypeId.isIn(obsoletePhTypeIds)))
+                .write(
+              WaterTestsCompanion(
+                testTypeId: const Value('def_test_ph'),
+                updatedAt: Value(now),
+              ),
+            );
+
+            // 3. Сами типы помечаем удалёнными (tombstone), а НЕ стираем
+            // физически — иначе сервер синхронизации вернёт их обратно.
+            await (update(testTypes)
+                  ..where((t) => t.id.isIn(obsoletePhTypeIds)))
+                .write(
+              TestTypesCompanion(
+                deleted: const Value(true),
+                updatedAt: Value(now),
+              ),
+            );
           }
         },
       );

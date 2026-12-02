@@ -7,6 +7,16 @@ class Aquariums extends Table {
   RealColumn get lengthCm => real()();
   RealColumn get widthCm => real()();
   RealColumn get heightCm => real()();
+  RealColumn get glassThicknessMm => real().withDefault(const Constant(5.0))();
+  RealColumn get airGapCm => real().withDefault(const Constant(3.0))();
+  RealColumn get substrateHeightCm => real().withDefault(const Constant(0.0))();
+  RealColumn get substrateDisplacementFactor => real().withDefault(const Constant(0.25))();
+
+  // Home Assistant (переопределение глобальных настроек; пусто = общий сервер)
+  TextColumn get haBaseUrl => text().nullable()();
+  TextColumn get haAccessToken => text().nullable()();
+  TextColumn get haTempEntityId => text().nullable()();
+
   DateTimeColumn get launchDate => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
@@ -23,6 +33,11 @@ class AquariumLights extends Table {
   RealColumn get powerW => real()();
   TextColumn get startTime => text()();
   TextColumn get endTime => text()();
+
+  /// Entity ID выключателя/реле света в Home Assistant
+  /// (например: switch.aquarium_light). Пусто = свет не управляется.
+  TextColumn get haSwitchEntityId => text().nullable()();
+
   DateTimeColumn get updatedAt => dateTime()();
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();
 
@@ -97,7 +112,7 @@ class Hydrobionts extends Table {
   TextColumn get aquariumId => text().references(Aquariums, #id)();
   TextColumn get species => text()();
   IntColumn get quantity => integer()();
-  TextColumn get action => text()();
+  TextColumn get action => text()(); // 'added' or 'removed'
   TextColumn get hydrobiontType => text()();
   DateTimeColumn get actionDate => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();

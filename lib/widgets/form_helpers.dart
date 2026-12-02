@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 import 'date_time_field.dart';
+import 'number_input_formatter.dart';
 
 /// Форматтер, который всегда делает первый ненулевой символ строки заглавным.
 class UpperCaseFirstLetterFormatter extends TextInputFormatter {
@@ -13,13 +13,11 @@ class UpperCaseFirstLetterFormatter extends TextInputFormatter {
     TextEditingValue newValue,
   ) {
     final text = newValue.text;
-
     if (text.isEmpty) {
       return newValue;
     }
 
     final match = RegExp(r'\S').firstMatch(text);
-
     if (match == null) {
       return newValue;
     }
@@ -33,7 +31,6 @@ class UpperCaseFirstLetterFormatter extends TextInputFormatter {
     }
 
     final updated = text.replaceRange(index, index + 1, upper);
-
     return TextEditingValue(
       text: updated,
       selection: newValue.selection,
@@ -98,11 +95,9 @@ Future<String?> showNewNameDialog(
   controller.dispose();
 
   final trimmed = result?.trim();
-
   if (trimmed == null || trimmed.isEmpty) {
     return null;
   }
-
   return trimmed;
 }
 
@@ -117,12 +112,10 @@ class FormBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spaced = <Widget>[];
-
     for (var i = 0; i < children.length; i++) {
       if (i > 0) {
         spaced.add(const SizedBox(height: 12));
       }
-
       spaced.add(children[i]);
     }
 
@@ -188,7 +181,7 @@ class LabeledTextField extends StatelessWidget {
   }
 }
 
-class NumberFormField extends StatelessWidget {
+class NumberFormField extends StatefulWidget {
   final TextEditingController controller;
   final FocusNode? focusNode;
   final String label;
@@ -205,22 +198,52 @@ class NumberFormField extends StatelessWidget {
   });
 
   @override
+  State<NumberFormField> createState() => _NumberFormFieldState();
+}
+
+class _NumberFormFieldState extends State<NumberFormField> {
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode = widget.focusNode ?? FocusNode();
+    // При инициализации очищаем поле от "0", если оно содержит только ноль.
+    _cleanInitialValue();
+  }
+
+  @override
+  void dispose() {
+    if (widget.focusNode == null) {
+      _focusNode.dispose();
+    }
+    super.dispose();
+  }
+
+  void _cleanInitialValue() {
+    final text = widget.controller.text.trim();
+    if (text == '0' || text == '0.0' || text == '0,0') {
+      widget.controller.clear();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return LabeledTextField(
-      controller: controller,
-      focusNode: focusNode,
-      label: label,
-      helperText: helperText,
-      keyboardType: decimal
-          ? TextInputType.numberWithOptions(decimal: true)
+    return TextField(
+      controller: widget.controller,
+      focusNode: _focusNode,
+      keyboardType: widget.decimal
+          ? const TextInputType.numberWithOptions(decimal: true)
           : TextInputType.number,
       inputFormatters: [
-        if (decimal)
-          FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))
-        else
-          FilteringTextInputFormatter.digitsOnly,
+        SmartNumberFormatter(allowDecimal: widget.decimal),
       ],
-      capitalize: false,
+      textAlignVertical: TextAlignVertical.center,
+      decoration: InputDecoration(
+        labelText: widget.label,
+        helperText: widget.helperText,
+        border: const OutlineInputBorder(),
+      ),
     );
   }
 }

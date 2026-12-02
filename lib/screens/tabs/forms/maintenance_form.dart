@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../core/catalog.dart';
 import '../../../database/app_database.dart';
-import '../../../database/tables.dart';
 import '../../../widgets/form_helpers.dart';
 import '../../../widgets/type_picker.dart';
 import '../../../widgets/wizard_form_sheet.dart';
@@ -141,7 +140,10 @@ class _MaintenanceFormState extends State<MaintenanceForm> {
       _date,
     );
 
-    if (mounted) Navigator.pop(context);
+    if (mounted) {
+      // ВОЗВРАЩАЕМ ДАТУ СОЗДАНИЯ ЗАПИСИ ДЛЯ ПЕРЕКЛЮЧЕНИЯ ВКЛАДКИ
+      Navigator.pop(context, _date); 
+    }
   }
 
   @override
@@ -211,6 +213,7 @@ class _MaintenanceFormState extends State<MaintenanceForm> {
               controller: _amount,
               focusNode: _amountFocus,
               label: 'Объём подмены (л)',
+              decimal: false, // Целые числа для объема подмены
             )
           else
             Text(

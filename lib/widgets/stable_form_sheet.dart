@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../core/app_colors.dart';
-
 /// Показывает нижнюю шторку формы так, чтобы она не прыгала
 /// при открытии/закрытии клавиатуры.
 ///
@@ -49,9 +47,7 @@ class _StableFormContainerState extends State<_StableFormContainer> {
   @override
   void initState() {
     super.initState();
-
     _maxKeyboardBottom = widget.initialKeyboardHint;
-
     if (widget.rememberKeyboardHeight &&
         _StableFormContainer._rememberedKeyboardBottom > _maxKeyboardBottom) {
       _maxKeyboardBottom = _StableFormContainer._rememberedKeyboardBottom;
@@ -61,14 +57,14 @@ class _StableFormContainerState extends State<_StableFormContainer> {
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-
+    final colorScheme = Theme.of(context).colorScheme;
+    
     final currentKeyboardBottom = mq.viewInsets.bottom;
-
+    
     // Запоминаем максимальную высоту клавиатуры.
     // Когда клавиатура скрывается, отступ НЕ уменьшается.
     if (currentKeyboardBottom > _maxKeyboardBottom) {
       _maxKeyboardBottom = currentKeyboardBottom;
-
       if (widget.rememberKeyboardHeight) {
         _StableFormContainer._rememberedKeyboardBottom = currentKeyboardBottom;
       }
@@ -95,9 +91,10 @@ class _StableFormContainerState extends State<_StableFormContainer> {
           maxHeight: availableHeight > 0 ? availableHeight : mq.size.height,
         ),
         child: Container(
-          decoration: const BoxDecoration(
-            color: AppColors.sheet,
-            borderRadius: BorderRadius.vertical(
+          decoration: BoxDecoration(
+            // ИСПРАВЛЕНО: surface вместо AppColors.sheet
+            color: colorScheme.surface,
+            borderRadius: const BorderRadius.vertical(
               top: Radius.circular(16),
             ),
           ),

@@ -21,25 +21,44 @@ class DisabledSyncProvider implements SyncProvider {
   @override Future<void> push(Map<String, dynamic> bundle) async {}
 }
 
-/// Готовый каркас под будущий сервер. Достаточно поднять два эндпоинта:
-///   GET  /sync/pull  -> json в формате exportBundle()
-///   POST /sync/push  <- json в формате exportBundle()
+/// Сервер синхронизации:
+///   GET  /sync/version -> {"revision": N}
+///   GET  /sync/pull    -> json в формате exportBundle()
+///   POST /sync/push    <- json в формате exportBundle()
 class HttpSyncProvider implements SyncProvider {
   final String baseUrl;
   final String token;
-  HttpSyncProvider(this.baseUrl, this.token);
+  final String? deviceId;
+
+  HttpSyncProvider(this.baseUrl, this.token, {this.deviceId});
 
   @override String get name => 'Сервер';
   @override bool get isConfigured => baseUrl.isNotEmpty;
 
   Map<String, String> get _h => {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      };
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer $token',
+    if (deviceId != null) 'X-Device-Id': deviceId!,
+  };
+
+  /// Дешёвый опрос: текущая ревизия данных на сервере.
+  Future<int> fetchRevision() async {
+    final r = await http
+        .get(Uri.parse('$baseUrl/sync/version'), headers: _h)
+        .timeout(const Duration(seconds: 10));
+    if (r.statusCode == 404) {
+      throw Exception('Сервер без /sync/version — обновите sync_server.py до v2');
+    }
+    if (r.statusCode != 200) throw Exception('version: ${r.statusCode}');
+    final m = jsonDecode(r.body) as Map<String, dynamic>;
+    return (m['revision'] as num?)?.toInt() ?? 0;
+  }
 
   @override
   Future<Map<String, dynamic>?> pull() async {
-    final r = await http.get(Uri.parse('$baseUrl/sync/pull'), headers: _h);
+    final r = await http
+        .get(Uri.parse('$baseUrl/sync/pull'), headers: _h)
+        .timeout(const Duration(seconds: 20));
     if (r.statusCode == 404) return null;
     if (r.statusCode != 200) throw Exception('pull: ${r.statusCode}');
     return jsonDecode(r.body) as Map<String, dynamic>;
@@ -47,8 +66,21 @@ class HttpSyncProvider implements SyncProvider {
 
   @override
   Future<void> push(Map<String, dynamic> bundle) async {
-    final r = await http.post(Uri.parse('$baseUrl/sync/push'),
-        headers: _h, body: jsonEncode(bundle));
+    await pushBundle(bundle);
+  }
+
+  /// Push с возвратом новой ревизии сервера.
+  Future<int?> pushBundle(Map<String, dynamic> bundle) async {
+    final r = await http
+        .post(Uri.parse('$baseUrl/sync/push'),
+            headers: _h, body: jsonEncode(bundle))
+        .timeout(const Duration(seconds: 30));
     if (r.statusCode >= 300) throw Exception('push: ${r.statusCode}');
+    try {
+      final m = jsonDecode(r.body) as Map<String, dynamic>;
+      return (m['revision'] as num?)?.toInt();
+    } catch (_) {
+      return null;
+    }
   }
 }

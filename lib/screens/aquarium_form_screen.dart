@@ -1,8 +1,12 @@
+// lib/screens/aquarium_form_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 import '../database/app_database.dart';
 import '../widgets/form_helpers.dart';
+import '../core/util.dart'; // Для calculateNetVolume
+import 'aquarium_ha_settings_screen.dart';
+import 'aquarium_lights_screen.dart';
+import 'aquarium_params_screen.dart';
 
 class AquariumFormScreen extends StatefulWidget {
   final AppDatabase db;
@@ -26,6 +30,10 @@ class _AquariumFormScreenState extends State<AquariumFormScreen> {
   final FocusNode _wFocus = FocusNode();
   final FocusNode _hFocus = FocusNode();
   final FocusNode _volumeFocus = FocusNode();
+  final FocusNode _glassFocus = FocusNode();
+  final FocusNode _gapFocus = FocusNode();
+  final FocusNode _soilHeightFocus = FocusNode();
+  final FocusNode _soilFactorFocus = FocusNode();
 
   final GlobalKey<FormFieldState<String>> _volumeFieldKey =
       GlobalKey<FormFieldState<String>>();
@@ -33,49 +41,62 @@ class _AquariumFormScreenState extends State<AquariumFormScreen> {
   String? _currentKeyboardKind;
   bool _switchingKeyboard = false;
 
+  /// Защита от повторного нажатия «Сохранить», пока идёт запись в БД.
+  bool _isSaving = false;
+
   late final TextEditingController _name = TextEditingController(
     text: widget.aquarium?.name ?? '',
   );
-
   late final TextEditingController _volume = TextEditingController(
     text: widget.aquarium?.volume.toString() ?? '',
   );
-
   late final TextEditingController _l = TextEditingController(
     text: _formatOptionalNumber(widget.aquarium?.lengthCm),
   );
-
   late final TextEditingController _w = TextEditingController(
     text: _formatOptionalNumber(widget.aquarium?.widthCm),
   );
-
   late final TextEditingController _h = TextEditingController(
     text: _formatOptionalNumber(widget.aquarium?.heightCm),
+  );
+  late final TextEditingController _glassThickness = TextEditingController(
+    text: _formatOptionalNumber(widget.aquarium?.glassThicknessMm ?? 5.0),
+  );
+  late final TextEditingController _airGap = TextEditingController(
+    text: _formatOptionalNumber(widget.aquarium?.airGapCm ?? 3.0),
+  );
+  late final TextEditingController _soilHeight = TextEditingController(
+    text: _formatOptionalNumber(widget.aquarium?.substrateHeightCm ?? 0.0),
+  );
+  late final TextEditingController _soilFactor = TextEditingController(
+    text: _formatOptionalNumber(
+        widget.aquarium?.substrateDisplacementFactor ?? 0.65),
   );
 
   late DateTime? _launchDate;
 
-  List<_LightEntry> _lights = [];
-  bool _isLoadingLights = false;
+  /// Актуальные данные аквариума (обновляются после экранов
+  /// «Параметры», «Освещение» и «Настройки HA»).
+  Aquarium? _currentAquariumData;
 
   @override
   void initState() {
     super.initState();
-
     _launchDate = widget.aquarium?.launchDate;
+    _currentAquariumData = widget.aquarium;
 
     _bindKeyboardSwitch(_nameFocus, 'text');
     _bindKeyboardSwitch(_lFocus, 'number');
     _bindKeyboardSwitch(_wFocus, 'number');
     _bindKeyboardSwitch(_hFocus, 'number');
     _bindKeyboardSwitch(_volumeFocus, 'number');
+    _bindKeyboardSwitch(_glassFocus, 'number');
+    _bindKeyboardSwitch(_gapFocus, 'number');
+    _bindKeyboardSwitch(_soilHeightFocus, 'number');
+    _bindKeyboardSwitch(_soilFactorFocus, 'number');
 
     if (widget.aquarium == null) {
       requestFocusLater(context, _nameFocus);
-    }
-
-    if (widget.aquarium != null) {
-      _loadLights();
     }
   }
 
@@ -86,17 +107,20 @@ class _AquariumFormScreenState extends State<AquariumFormScreen> {
     _wFocus.dispose();
     _hFocus.dispose();
     _volumeFocus.dispose();
+    _glassFocus.dispose();
+    _gapFocus.dispose();
+    _soilHeightFocus.dispose();
+    _soilFactorFocus.dispose();
 
     _name.dispose();
     _volume.dispose();
     _l.dispose();
     _w.dispose();
     _h.dispose();
-
-    for (final entry in _lights) {
-      entry.dispose();
-    }
-
+    _glassThickness.dispose();
+    _airGap.dispose();
+    _soilHeight.dispose();
+    _soilFactor.dispose();
     super.dispose();
   }
 
@@ -109,12 +133,10 @@ class _AquariumFormScreenState extends State<AquariumFormScreen> {
         _currentKeyboardKind = kind;
         return;
       }
-
       if (_currentKeyboardKind == kind) return;
 
       _switchingKeyboard = true;
       _currentKeyboardKind = kind;
-
       FocusManager.instance.primaryFocus?.unfocus();
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -122,168 +144,121 @@ class _AquariumFormScreenState extends State<AquariumFormScreen> {
           _switchingKeyboard = false;
           return;
         }
-
         node.requestFocus();
         _switchingKeyboard = false;
       });
     });
   }
 
-  Future<void> _loadLights() async {
-    final aquarium = widget.aquarium;
-    if (aquarium == null) return;
-
-    setState(() => _isLoadingLights = true);
-
-    final lights = await widget.db.lightsOf(aquarium.id);
-
-    if (!mounted) return;
-
-    final entries = lights
-        .map(
-          (light) => _LightEntry(
-            id: light.id,
-            typeText: light.lightType,
-            powerText: _formatOptionalNumber(light.powerW),
-            startTime: light.startTime,
-            endTime: light.endTime,
-          ),
-        )
-        .toList();
-
-    for (final entry in entries) {
-      _bindKeyboardSwitch(entry.typeFocus, 'text');
-      _bindKeyboardSwitch(entry.powerFocus, 'number');
-    }
-
-    final oldLights = List<_LightEntry>.from(_lights);
-
-    setState(() {
-      _lights = entries;
-      _isLoadingLights = false;
-    });
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      for (final entry in oldLights) {
-        entry.dispose();
-      }
-    });
-  }
-
-  void _addLight() {
-    final entry = _LightEntry();
-
-    _bindKeyboardSwitch(entry.typeFocus, 'text');
-    _bindKeyboardSwitch(entry.powerFocus, 'number');
-
-    setState(() {
-      _lights.add(entry);
-    });
-  }
-
-  void _removeLight(int index) {
-    if (index < 0 || index >= _lights.length) return;
-
-    final entry = _lights[index];
-
-    setState(() {
-      _lights.removeAt(index);
-    });
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      entry.dispose();
-    });
-  }
-
   double? _parseNumber(String? value) {
     final normalized = (value ?? '').trim().replaceAll(',', '.');
-
     if (normalized.isEmpty) {
       return null;
     }
-
     return double.tryParse(normalized);
   }
 
   String _capitalizeFirst(String value) {
     final match = RegExp(r'\S').firstMatch(value);
-
     if (match == null) {
       return value;
     }
-
     final index = match.start;
     final char = value[index];
     final upper = char.toUpperCase();
-
     if (char == upper) {
       return value;
     }
-
     return value.replaceRange(index, index + 1, upper);
   }
 
   void _showFieldError(String message, FocusNode node) {
     if (!mounted) return;
-
     FocusManager.instance.primaryFocus?.unfocus();
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
-
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(message)));
     requestFocusLater(context, node);
   }
 
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // Расчёт объёма с учётом стекла, зазора и грунта
+  // (используется только при создании нового аквариума).
   void _calculateVolume() {
     final length = _parseNumber(_l.text);
     final width = _parseNumber(_w.text);
     final height = _parseNumber(_h.text);
+    final thickness = _parseNumber(_glassThickness.text) ?? 5.0;
+    final gap = _parseNumber(_airGap.text) ?? 3.0;
+    final soilH = _parseNumber(_soilHeight.text) ?? 0.0;
+    final soilF = _parseNumber(_soilFactor.text) ?? 0.65;
 
     if (length == null || length <= 0) {
       _showFieldError('Укажите длину', _lFocus);
       return;
     }
-
     if (width == null || width <= 0) {
       _showFieldError('Укажите ширину', _wFocus);
       return;
     }
-
     if (height == null || height <= 0) {
       _showFieldError('Укажите высоту', _hFocus);
       return;
     }
-
-    final liters = (length * width * height) / 1000.0;
-    final litersInt = liters.round();
-
-    if (litersInt <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Получившийся объём меньше 1 литра'),
-        ),
-      );
+    if (thickness < 0) {
+      _showFieldError(
+          'Толщина стекла не может быть отрицательной', _glassFocus);
+      return;
+    }
+    if (gap < 0) {
+      _showFieldError('Зазор не может быть отрицательным', _gapFocus);
+      return;
+    }
+    if (soilH < 0) {
+      _showFieldError(
+          'Высота грунта не может быть отрицательной', _soilHeightFocus);
+      return;
+    }
+    if (soilF < 0 || soilF > 1) {
+      _showFieldError(
+          'Коэффициент грунта должен быть от 0 до 1', _soilFactorFocus);
       return;
     }
 
-    _volume.text = litersInt.toString();
+    final netVol = calculateNetVolume(
+      lengthCm: length,
+      widthCm: width,
+      heightCm: height,
+      glassThicknessMm: thickness,
+      airGapCm: gap,
+      substrateHeightCm: soilH,
+      substrateDisplacementFactor: soilF,
+    );
 
+    if (netVol <= 0) {
+      _toast('Получившийся объём воды меньше 1 литра');
+      return;
+    }
+
+    _volume.text = netVol.toInt().toString();
     _volumeFieldKey.currentState?.didChange(_volume.text);
   }
 
   Future<void> _pickLaunchDate() async {
     final now = DateTime.now();
-
     final picked = await showDatePicker(
       context: context,
       initialDate: _launchDate ?? now,
       firstDate: DateTime(1970),
       lastDate: DateTime(now.year + 50, 12, 31),
     );
-
     if (picked == null || !mounted) return;
-
     setState(() {
       _launchDate = picked;
     });
@@ -293,221 +268,219 @@ class _AquariumFormScreenState extends State<AquariumFormScreen> {
     if (date == null) {
       return 'Не указана';
     }
-
     final day = date.day.toString().padLeft(2, '0');
     final month = date.month.toString().padLeft(2, '0');
-
     return '$day.$month.${date.year}';
   }
 
-  Future<void> _pickTime({
-    required bool isStart,
-    required int index,
-  }) async {
-    if (index < 0 || index >= _lights.length) return;
+  Future<void> _reloadAquariumData(String id) async {
+    if (!mounted) return;
+    final fresh = await widget.db.getAquariumById(id);
+    if (fresh != null && mounted) {
+      setState(() => _currentAquariumData = fresh);
+    }
+  }
 
-    final entry = _lights[index];
-
-    final currentValue = isStart ? entry.startTime : entry.endTime;
-    final initialTime = _parseTime(currentValue) ?? TimeOfDay.now();
-
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: initialTime,
+  Future<void> _openParams() async {
+    final current = _currentAquariumData;
+    if (current == null) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AquariumParamsScreen(
+          db: widget.db,
+          aquarium: current,
+        ),
+      ),
     );
-
-    if (picked == null || !mounted) return;
-
-    setState(() {
-      if (isStart) {
-        entry.startTime = _formatTime(picked);
-      } else {
-        entry.endTime = _formatTime(picked);
-      }
-    });
+    await _reloadAquariumData(current.id);
   }
 
-  TimeOfDay? _parseTime(String value) {
-    final parts = value.split(':');
-
-    if (parts.length < 2) {
-      return null;
-    }
-
-    final hour = int.tryParse(parts[0]);
-    final minute = int.tryParse(parts[1]);
-
-    if (hour == null || minute == null) {
-      return null;
-    }
-
-    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
-      return null;
-    }
-
-    return TimeOfDay(hour: hour, minute: minute);
+  Future<void> _openLights() async {
+    final current = _currentAquariumData;
+    if (current == null) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AquariumLightsScreen(
+          db: widget.db,
+          aquarium: current,
+        ),
+      ),
+    );
+    await _reloadAquariumData(current.id);
   }
 
-  String _formatTime(TimeOfDay value) {
-    final hour = value.hour.toString().padLeft(2, '0');
-    final minute = value.minute.toString().padLeft(2, '0');
-
-    return '$hour:$minute';
+  Future<void> _openHaSettings() async {
+    final current = _currentAquariumData;
+    if (current == null) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AquariumHaSettingsScreen(
+          db: widget.db,
+          aquarium: current,
+        ),
+      ),
+    );
+    await _reloadAquariumData(current.id);
   }
 
   Future<void> _save() async {
-    final bool validated = _formKey.currentState?.validate() ?? false;
+    if (_isSaving) return;
 
-    if (!validated) {
-      if (_name.text.trim().isEmpty) {
-        _showFieldError('Укажите название', _nameFocus);
+    // === НОВЫЙ АКВАРИУМ: создаём со всеми параметрами ===
+    if (widget.aquarium == null) {
+      final bool validated = _formKey.currentState?.validate() ?? false;
+      if (!validated) {
+        if (_name.text.trim().isEmpty) {
+          _showFieldError('Укажите название', _nameFocus);
+          return;
+        }
+
+        final length = _parseNumber(_l.text);
+        final width = _parseNumber(_w.text);
+        final height = _parseNumber(_h.text);
+
+        if (length == null || length <= 0) {
+          _showFieldError('Укажите длину', _lFocus);
+          return;
+        }
+        if (width == null || width <= 0) {
+          _showFieldError('Укажите ширину', _wFocus);
+          return;
+        }
+        if (height == null || height <= 0) {
+          _showFieldError('Укажите высоту', _hFocus);
+          return;
+        }
+
+        final volume = int.tryParse(_volume.text.trim());
+        if (volume == null || volume <= 0) {
+          _showFieldError('Укажите объём', _volumeFocus);
+          return;
+        }
+
+        final glass = _parseNumber(_glassThickness.text);
+        if (glass != null && glass < 0) {
+          _showFieldError(
+              'Толщина стекла не может быть отрицательной', _glassFocus);
+          return;
+        }
+
+        final gap = _parseNumber(_airGap.text);
+        if (gap != null && gap < 0) {
+          _showFieldError('Зазор не может быть отрицательным', _gapFocus);
+          return;
+        }
+
+        final soilH = _parseNumber(_soilHeight.text);
+        if (soilH != null && soilH < 0) {
+          _showFieldError(
+              'Высота грунта не может быть отрицательной', _soilHeightFocus);
+          return;
+        }
+
+        final soilF = _parseNumber(_soilFactor.text);
+        if (soilF != null && (soilF < 0 || soilF > 1)) {
+          _showFieldError(
+              'Коэффициент грунта должен быть от 0 до 1', _soilFactorFocus);
+          return;
+        }
+
+        _showFieldError('Проверьте правильность заполнения полей', _nameFocus);
         return;
       }
 
-      final length = _parseNumber(_l.text);
-      final width = _parseNumber(_w.text);
-      final height = _parseNumber(_h.text);
+      FocusManager.instance.primaryFocus?.unfocus();
 
-      if (length == null || length <= 0) {
-        _showFieldError('Укажите длину', _lFocus);
+      final name = _capitalizeFirst(_name.text.trim());
+      final volume = int.tryParse(_volume.text.trim()) ?? 0;
+      final length = _parseNumber(_l.text) ?? 0;
+      final width = _parseNumber(_w.text) ?? 0;
+      final height = _parseNumber(_h.text) ?? 0;
+
+      // Пустое поле трактуем как значение по умолчанию.
+      final thickness = _parseNumber(_glassThickness.text) ?? 5.0;
+      final gap = _parseNumber(_airGap.text) ?? 3.0;
+      final soilH = _parseNumber(_soilHeight.text) ?? 0.0;
+      final soilF = _parseNumber(_soilFactor.text) ?? 0.65;
+
+      if (name.isEmpty ||
+          volume <= 0 ||
+          length <= 0 ||
+          width <= 0 ||
+          height <= 0) {
+        _showFieldError('Проверьте название, размеры и объём', _volumeFocus);
         return;
       }
 
-      if (width == null || width <= 0) {
-        _showFieldError('Укажите ширину', _wFocus);
-        return;
-      }
-
-      if (height == null || height <= 0) {
-        _showFieldError('Укажите высоту', _hFocus);
-        return;
-      }
-
-      final volume = int.tryParse(_volume.text.trim());
-
-      if (volume == null || volume <= 0) {
-        _showFieldError('Укажите объём', _volumeFocus);
-        return;
-      }
-
-      return;
-    }
-
-    FocusManager.instance.primaryFocus?.unfocus();
-
-    final name = _capitalizeFirst(_name.text.trim());
-    final volume = int.tryParse(_volume.text.trim()) ?? 0;
-
-    final length = _parseNumber(_l.text) ?? 0;
-    final width = _parseNumber(_w.text) ?? 0;
-    final height = _parseNumber(_h.text) ?? 0;
-
-    if (name.isEmpty ||
-        volume <= 0 ||
-        length <= 0 ||
-        width <= 0 ||
-        height <= 0) {
-      return;
-    }
-
-    try {
-      if (widget.aquarium == null) {
-        final aquariumId = await widget.db.createAquarium(
+      setState(() => _isSaving = true);
+      try {
+        await widget.db.createAquarium(
           name: name,
           volume: volume,
           l: length,
           w: width,
           h: height,
           launchDate: _launchDate,
+          glassThicknessMm: thickness,
+          airGapCm: gap,
+          substrateHeightCm: soilH,
+          substrateDisplacementFactor: soilF,
         );
-
-        for (final entry in _lights) {
-          final type = _capitalizeFirst(entry.type.text.trim());
-
-          if (type.isEmpty) {
-            continue;
-          }
-
-          final power = _parseNumber(entry.power.text) ?? 0;
-
-          final savedId = await widget.db.upsertLight(
-            aquariumId,
-            entry.id,
-            type,
-            power,
-            entry.startTime,
-            entry.endTime,
-          );
-
-          entry.id = savedId;
-        }
-
         if (mounted) {
+          _toast('Аквариум создан');
           Navigator.pop(context);
         }
-
-        return;
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Ошибка сохранения: $e'),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isSaving = false);
+        } else {
+          _isSaving = false;
+        }
       }
+      return;
+    }
 
-      final aquarium = widget.aquarium!;
+    // === СУЩЕСТВУЮЩИЙ АКВАРИУМ ===
+    // Сохраняем только название и дату запуска.
+    // Параметры — на экране «Параметры аквариума»,
+    // освещение — на экране «Настройки света»,
+    // сервер и датчики — на экране «Настройки Home Assistant».
+    if (_name.text.trim().isEmpty) {
+      _showFieldError('Укажите название', _nameFocus);
+      return;
+    }
 
-      await widget.db.updateAquarium(
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    final name = _capitalizeFirst(_name.text.trim());
+    final aquarium = widget.aquarium!;
+
+    setState(() => _isSaving = true);
+    try {
+      await widget.db.updateAquariumCore(
         aquarium.id,
         name: name,
-        volume: volume,
-        l: length,
-        w: width,
-        h: height,
         launchDate: _launchDate,
       );
 
-      final keptLightIds = <String>{};
-
-      for (final entry in _lights) {
-        final type = _capitalizeFirst(entry.type.text.trim());
-
-        if (type.isEmpty) {
-          continue;
-        }
-
-        final power = _parseNumber(entry.power.text) ?? 0;
-
-        final savedId = await widget.db.upsertLight(
-          aquarium.id,
-          entry.id,
-          type,
-          power,
-          entry.startTime,
-          entry.endTime,
-        );
-
-        entry.id = savedId;
-        keptLightIds.add(savedId);
-      }
-
-      final oldLights = await widget.db.lightsOf(aquarium.id);
-
-      for (final light in oldLights) {
-        if (!keptLightIds.contains(light.id)) {
-          await widget.db.removeLight(light.id);
-        }
-      }
-
-      final updatedAquarium = Aquarium(
-        id: aquarium.id,
-        name: name,
-        volume: volume,
-        lengthCm: length,
-        widthCm: width,
-        heightCm: height,
-        launchDate: _launchDate,
-        createdAt: aquarium.createdAt,
-        updatedAt: DateTime.now(),
-        deleted: false,
-      );
-
+      // Перечитываем аквариум из БД, чтобы вернуть в экран аквариума
+      // полностью свежие данные.
+      final fresh = await widget.db.getAquariumById(aquarium.id);
       if (mounted) {
-        Navigator.pop(context, updatedAquarium);
+        _toast('Изменения сохранены');
+        Navigator.pop(context, fresh);
       }
     } catch (e) {
       if (mounted) {
@@ -517,6 +490,12 @@ class _AquariumFormScreenState extends State<AquariumFormScreen> {
             backgroundColor: Colors.redAccent,
           ),
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      } else {
+        _isSaving = false;
       }
     }
   }
@@ -541,24 +520,71 @@ class _AquariumFormScreenState extends State<AquariumFormScreen> {
     );
   }
 
+  Widget _navButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+    required ColorScheme colorScheme,
+  }) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: colorScheme.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              textAlign: TextAlign.left,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: colorScheme.primary,
+              ),
+            ),
+          ),
+          Icon(
+            Icons.chevron_right,
+            size: 20,
+            color: colorScheme.primary,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final isNew = widget.aquarium == null;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.aquarium == null
-              ? 'Новый аквариум'
-              : 'Редактирование аквариума',
+          isNew ? 'Новый аквариум' : 'Редактирование аквариума',
         ),
         actions: [
-          IconButton(
-            onPressed: _save,
-            tooltip: 'Сохранить',
-            icon: const Icon(Icons.save),
-          ),
+          if (_isSaving)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else
+            IconButton(
+              onPressed: _save,
+              tooltip: 'Сохранить',
+              icon: const Icon(Icons.save),
+            ),
         ],
       ),
       body: Form(
@@ -589,117 +615,197 @@ class _AquariumFormScreenState extends State<AquariumFormScreen> {
                   if (_name.text.trim().isEmpty) {
                     return 'empty';
                   }
-
                   return null;
                 },
               ),
-
               const SizedBox(height: 16),
 
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: _sizeField(
-                      controller: _l,
-                      focusNode: _lFocus,
-                      label: 'Длина, см',
-                      validator: (_) {
-                        final value = _parseNumber(_l.text);
-
-                        if (value == null || value <= 0) {
-                          return 'invalid';
-                        }
-
-                        return null;
-                      },
-                    ),
-                  ),
-
-                  const SizedBox(width: 8),
-
-                  Expanded(
-                    child: _sizeField(
-                      controller: _w,
-                      focusNode: _wFocus,
-                      label: 'Ширина, см',
-                      validator: (_) {
-                        final value = _parseNumber(_w.text);
-
-                        if (value == null || value <= 0) {
-                          return 'invalid';
-                        }
-
-                        return null;
-                      },
-                    ),
-                  ),
-
-                  const SizedBox(width: 8),
-
-                  Expanded(
-                    child: _sizeField(
-                      controller: _h,
-                      focusNode: _hFocus,
-                      label: 'Высота, см',
-                      validator: (_) {
-                        final value = _parseNumber(_h.text);
-
-                        if (value == null || value <= 0) {
-                          return 'invalid';
-                        }
-
-                        return null;
-                      },
-                    ),
-                  ),
-
-                  const SizedBox(width: 8),
-
-                  SizedBox(
-                    width: 52,
-                    height: 56,
-                    child: IconButton(
-                      onPressed: _calculateVolume,
-                      tooltip: 'Рассчитать объём по размерам',
-                      icon: const Icon(Icons.calculate, size: 24),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.expand(),
-                      style: IconButton.styleFrom(
-                        backgroundColor: colorScheme.surfaceVariant,
-                        foregroundColor: colorScheme.onSurfaceVariant,
+              // Поля параметров — только при создании нового аквариума.
+              // У существующего они редактируются на отдельном экране.
+              if (isNew) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: _sizeField(
+                        controller: _l,
+                        focusNode: _lFocus,
+                        label: 'Длина, см',
+                        validator: (_) {
+                          final value = _parseNumber(_l.text);
+                          if (value == null || value <= 0) {
+                            return 'invalid';
+                          }
+                          return null;
+                        },
                       ),
                     ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 12),
-
-              _QuietTextFormField(
-                key: _volumeFieldKey,
-                controller: _volume,
-                focusNode: _volumeFocus,
-                label: 'Объём, л',
-                helperText: 'Можно рассчитать кнопкой рядом с размерами',
-                keyboardType: TextInputType.number,
-                textInputAction: TextInputAction.done,
-                enableSuggestions: false,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                ],
-                validator: (_) {
-                  final value = int.tryParse(_volume.text.trim());
-
-                  if (value == null || value <= 0) {
-                    return 'invalid';
-                  }
-
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 16),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _sizeField(
+                        controller: _w,
+                        focusNode: _wFocus,
+                        label: 'Ширина, см',
+                        validator: (_) {
+                          final value = _parseNumber(_w.text);
+                          if (value == null || value <= 0) {
+                            return 'invalid';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _sizeField(
+                        controller: _h,
+                        focusNode: _hFocus,
+                        label: 'Высота, см',
+                        validator: (_) {
+                          final value = _parseNumber(_h.text);
+                          if (value == null || value <= 0) {
+                            return 'invalid';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 52,
+                      height: 56,
+                      child: IconButton(
+                        onPressed: _calculateVolume,
+                        tooltip: 'Рассчитать объём воды',
+                        icon: const Icon(Icons.calculate, size: 24),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.expand(),
+                        style: IconButton.styleFrom(
+                          backgroundColor:
+                              colorScheme.surfaceContainerHighest,
+                          foregroundColor: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _QuietTextFormField(
+                        controller: _glassThickness,
+                        focusNode: _glassFocus,
+                        label: 'Стекло, мм',
+                        keyboardType:
+                            const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                              RegExp(r'[0-9.,]')),
+                        ],
+                        validator: (_) {
+                          final val = _parseNumber(_glassThickness.text);
+                          if (val != null && val < 0) return 'invalid';
+                          return null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _QuietTextFormField(
+                        controller: _airGap,
+                        focusNode: _gapFocus,
+                        label: 'Зазор, см',
+                        keyboardType:
+                            const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                              RegExp(r'[0-9.,]')),
+                        ],
+                        validator: (_) {
+                          final val = _parseNumber(_airGap.text);
+                          if (val != null && val < 0) return 'invalid';
+                          return null;
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Tooltip(
+                        message: 'Толщина слоя грунта в см',
+                        child: _QuietTextFormField(
+                          controller: _soilHeight,
+                          focusNode: _soilHeightFocus,
+                          label: 'Грунт, см',
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                                RegExp(r'[0-9.,]')),
+                          ],
+                          validator: (_) {
+                            final val = _parseNumber(_soilHeight.text);
+                            if (val != null && val < 0) return 'invalid';
+                            return null;
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Tooltip(
+                        message: 'Коэфф. вытеснения:\n'
+                            'Пропант/Гравий: ~0.65\n'
+                            'Соил/Почва: ~0.25',
+                        child: _QuietTextFormField(
+                          controller: _soilFactor,
+                          focusNode: _soilFactorFocus,
+                          label: 'Коэфф.',
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                                RegExp(r'[0-9.,]')),
+                          ],
+                          validator: (_) {
+                            final val = _parseNumber(_soilFactor.text);
+                            if (val != null && (val < 0 || val > 1)) {
+                              return 'invalid';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                _QuietTextFormField(
+                  key: _volumeFieldKey,
+                  controller: _volume,
+                  focusNode: _volumeFocus,
+                  label: 'Объём воды, л',
+                  helperText: 'Рассчитывается автоматически',
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
+                  enableSuggestions: false,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
+                  validator: (_) {
+                    final value = int.tryParse(_volume.text.trim());
+                    if (value == null || value <= 0) {
+                      return 'invalid';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+              ],
 
               InkWell(
                 onTap: _pickLaunchDate,
@@ -722,223 +828,37 @@ class _AquariumFormScreenState extends State<AquariumFormScreen> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 24),
 
-              const Divider(height: 1),
-
-              const SizedBox(height: 16),
-
-              Row(
-                children: [
-                  Icon(
-                    Icons.lightbulb,
-                    color: colorScheme.primary,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Освещение',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 12),
-
-              if (_isLoadingLights)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Center(
-                    child: CircularProgressIndicator(),
-                  ),
-                )
-              else
-                ..._lights.asMap().entries.map((item) {
-                  final index = item.key;
-                  final entry = item.value;
-
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Card(
-                      // ИСПРАВЛЕНО: surfaceVariant для адаптации к теме
-                      color: colorScheme.surfaceVariant,
-                      margin: EdgeInsets.zero,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Expanded(
-                                  child: _QuietTextFormField(
-                                    controller: entry.type,
-                                    focusNode: entry.typeFocus,
-                                    label: 'Тип света',
-                                    keyboardType: TextInputType.text,
-                                    textInputAction: TextInputAction.next,
-                                    textCapitalization:
-                                        TextCapitalization.sentences,
-                                    enableSuggestions: true,
-                                    inputFormatters: const [
-                                      UpperCaseFirstLetterFormatter(),
-                                    ],
-                                  ),
-                                ),
-
-                                const SizedBox(width: 8),
-
-                                SizedBox(
-                                  width: 90,
-                                  child: _QuietTextFormField(
-                                    controller: entry.power,
-                                    focusNode: entry.powerFocus,
-                                    label: 'Вт',
-                                    keyboardType:
-                                        const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                    textInputAction: TextInputAction.next,
-                                    enableSuggestions: false,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.allow(
-                                        RegExp(r'[0-9.,]'),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                                const SizedBox(width: 4),
-
-                                IconButton(
-                                  onPressed: () => _removeLight(index),
-                                  tooltip: 'Удалить',
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    color: Colors.redAccent,
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            const SizedBox(height: 10),
-
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _timeField(
-                                    label: 'Включение',
-                                    value: entry.startTime,
-                                    onTap: () => _pickTime(
-                                      isStart: true,
-                                      index: index,
-                                    ),
-                                  ),
-                                ),
-
-                                const SizedBox(width: 8),
-
-                                Expanded(
-                                  child: _timeField(
-                                    label: 'Выключение',
-                                    value: entry.endTime,
-                                    onTap: () => _pickTime(
-                                      isStart: false,
-                                      index: index,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-
-              const SizedBox(height: 8),
-
-              OutlinedButton.icon(
-                onPressed: _addLight,
-                icon: const Icon(Icons.add),
-                label: const Text('Добавить свет'),
-              ),
+              // Кнопки отдельных экранов — только для существующего аквариума.
+              if (!isNew) ...[
+                _navButton(
+                  icon: Icons.straighten,
+                  label: 'Параметры аквариума',
+                  onPressed: _openParams,
+                  colorScheme: colorScheme,
+                ),
+                const SizedBox(height: 8),
+                _navButton(
+                  icon: Icons.lightbulb,
+                  label: 'Настройки света',
+                  onPressed: _openLights,
+                  colorScheme: colorScheme,
+                ),
+                const SizedBox(height: 8),
+                _navButton(
+                  icon: Icons.home_work,
+                  label: 'Настройки Home Assistant',
+                  onPressed: _openHaSettings,
+                  colorScheme: colorScheme,
+                ),
+                const SizedBox(height: 24),
+              ],
             ],
           ),
         ),
       ),
     );
-  }
-
-  Widget _timeField({
-    required String label,
-    required String value,
-    required VoidCallback onTap,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return InkWell(
-      onTap: onTap,
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
-          isDense: true,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(value),
-            Icon(
-              Icons.access_time,
-              size: 18,
-              color: colorScheme.primary,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _LightEntry {
-  String? id;
-
-  final TextEditingController type;
-  final TextEditingController power;
-
-  final FocusNode typeFocus = FocusNode();
-  final FocusNode powerFocus = FocusNode();
-
-  String startTime;
-  String endTime;
-
-  bool _disposed = false;
-
-  _LightEntry({
-    this.id,
-    String typeText = '',
-    String powerText = '',
-    this.startTime = '08:00',
-    this.endTime = '20:00',
-  })  : type = TextEditingController(text: typeText),
-        power = TextEditingController(text: powerText);
-
-  void dispose() {
-    if (_disposed) return;
-
-    _disposed = true;
-
-    type.dispose();
-    power.dispose();
-    typeFocus.dispose();
-    powerFocus.dispose();
   }
 }
 
@@ -952,15 +872,15 @@ class _QuietTextFormField extends FormField<String> {
     required TextEditingController controller,
     required String label,
     String? helperText,
+    String? hintText,
     FocusNode? focusNode,
     TextInputType? keyboardType,
     TextInputAction? textInputAction,
     TextCapitalization textCapitalization = TextCapitalization.none,
     List<TextInputFormatter>? inputFormatters,
     bool enableSuggestions = false,
-    FormFieldValidator<String>? validator,
+    super.validator,
   }) : super(
-          validator: validator,
           initialValue: controller.text,
           builder: (FormFieldState<String> state) {
             return TextField(
@@ -982,6 +902,7 @@ class _QuietTextFormField extends FormField<String> {
               decoration: InputDecoration(
                 labelText: label,
                 helperText: helperText,
+                hintText: hintText,
                 border: const OutlineInputBorder(),
                 isDense: true,
               ),
@@ -994,10 +915,8 @@ String _formatOptionalNumber(double? value) {
   if (value == null || value == 0) {
     return '';
   }
-
   if (value == value.roundToDouble()) {
     return value.toInt().toString();
   }
-
   return value.toString();
 }

@@ -23,18 +23,30 @@ extension LightsRepo on AppDatabase {
 
   /// Сохраняет светильник и возвращает его фактический id.
   ///
-  /// Это важно для формы аквариума: после сохранения нового светильника
-  /// форма должна знать его id, чтобы случайно не удалить его как "старый".
+  /// ВАЖНО: при обновлении существующего светильника, если
+  /// [haSwitchEntityId] не передан (null), текущая привязка выключателя
+  /// СОХРАНЯЕТСЯ. Форма аквариума ничего не знает об этом поле и не
+  /// должна его затирать. Явная очистка привязки — только через
+  /// [updateLightSwitch].
   Future<String> upsertLight(
     String aquariumId,
     String? id,
     String type,
     double power,
     String start,
-    String end,
-  ) async {
+    String end, {
+    String? haSwitchEntityId,
+  }) async {
     final now = DateTime.now();
     final lightId = id ?? newId();
+
+    var switchEntityId = haSwitchEntityId;
+    if (id != null && haSwitchEntityId == null) {
+      final existing = await (select(aquariumLights)
+            ..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      switchEntityId = existing?.haSwitchEntityId;
+    }
 
     await into(aquariumLights).insert(
       AquariumLightsCompanion.insert(
@@ -44,6 +56,7 @@ extension LightsRepo on AppDatabase {
         powerW: power,
         startTime: start,
         endTime: end,
+        haSwitchEntityId: Value(switchEntityId),
         updatedAt: now,
         deleted: const Value(false),
       ),
@@ -52,6 +65,14 @@ extension LightsRepo on AppDatabase {
 
     return lightId;
   }
+
+  /// Обновляет только привязку выключателя HA у светильника.
+  Future<void> updateLightSwitch(String lightId, String? entityId) =>
+      (update(aquariumLights)..where((t) => t.id.equals(lightId)))
+          .write(AquariumLightsCompanion(
+    haSwitchEntityId: Value(entityId),
+    updatedAt: Value(DateTime.now()),
+  ));
 
   Future<void> removeLight(String id) => softDeleteLight(id);
 }

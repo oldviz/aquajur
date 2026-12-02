@@ -9,7 +9,7 @@ String newId() {
   b[8] = (b[8] & 0x3f) | 0x80;
   final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
   return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}'
-         '-${h.substring(16, 20)}-${h.substring(20)}';
+      '-${h.substring(16, 20)}-${h.substring(20)}';
 }
 
 int _min(String hhmm) {
@@ -30,3 +30,48 @@ String fmtHours(double h) {
 
 String fmtNum(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+/// Рассчитывает реальный объем воды в литрах (Нетто), учитывая стекло, воздушный зазор и грунт.
+double calculateNetVolume({
+  required double lengthCm,
+  required double widthCm,
+  required double heightCm,
+  required double glassThicknessMm,
+  required double airGapCm,
+  required double substrateHeightCm,
+  required double substrateDisplacementFactor,
+}) {
+  // Переводим толщину стекла из мм в см
+  final t = glassThicknessMm / 10.0;
+  
+  // Внутренние длина и ширина (минус стекло с двух сторон)
+  final innerL = lengthCm - (2 * t);
+  final innerW = widthCm - (2 * t);
+  
+  // Высота столба воды от внутреннего дна до поверхности
+  final waterH = heightCm - t - airGapCm;
+
+  if (innerL <= 0 || innerW <= 0 || waterH <= 0) {
+    return 0.0;
+  }
+
+  final innerArea = innerL * innerW; // Площадь основания в кв. см
+  
+  // Эффективная высота воды с учетом вытеснения грунтом.
+  // Грунт занимает объем, эквивалентный его высоте, умноженной на коэффициент плотности (вытеснения).
+  // Например, если грунт 5 см и фактор 0.65 (пропант), он "съедает" 3.25 см высоты воды.
+  final effectiveSoilHeight = substrateHeightCm * substrateDisplacementFactor;
+  
+  // Реальная глубина чистой воды
+  final netWaterDepth = waterH - effectiveSoilHeight;
+
+  if (netWaterDepth <= 0) {
+    return 0.0;
+  }
+
+  // Объем в кубических сантиметрах -> Литры (/1000)
+  final volumeLiters = (innerArea * netWaterDepth) / 1000.0;
+  
+  // Округляем до целого числа, так как поле volume в БД Integer
+  return volumeLiters.roundToDouble();
+}

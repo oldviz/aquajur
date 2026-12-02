@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart';
-import 'package:drift/web.dart';
 import 'package:drift/wasm.dart';
 
 QueryExecutor openConnection() {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
@@ -19,30 +20,57 @@ class AquariumApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // ВАЖНО: Этот вызов требует, чтобы ThemeService был доступен через Provider выше в дереве.
     final themeService = context.watch<ThemeService>();
 
-    return MaterialApp(
-      navigatorKey: navigatorKey,
-      title: 'Aquarium Journal',
-      debugShowCheckedModeBanner: false,
-      
-      locale: const Locale('ru'),
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [
-        Locale('ru'),
-        Locale('en'),
-      ],
+    final themeMode = _getThemeMode(themeService.mode);
 
-      theme: AppThemes.buildLightTheme(),
-      darkTheme: AppThemes.buildDarkTheme(),
-      themeMode: _getThemeMode(themeService.mode),
-      
-      home: HomeScreen(db: db),
+    // Определяем, тёмная ли тема сейчас (с учётом системной).
+    final platformBrightness =
+        MediaQuery.maybePlatformBrightnessOf(context) ??
+            WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    final bool isDark = themeMode == ThemeMode.dark ||
+        (themeMode == ThemeMode.system &&
+            platformBrightness == Brightness.dark);
+
+    // Цвет панели навигации = фон scaffolding текущей темы.
+    final navBarColor =
+        isDark ? AppColors.scaffoldDark : AppColors.scaffoldLight;
+
+    final overlayStyle = SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+      statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+      systemNavigationBarColor: navBarColor,
+      systemNavigationBarDividerColor: navBarColor,
+      systemNavigationBarIconBrightness:
+          isDark ? Brightness.light : Brightness.dark,
+      systemNavigationBarContrastEnforced: false,
+    );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: MaterialApp(
+        navigatorKey: navigatorKey,
+        title: 'Aquarium Journal',
+        debugShowCheckedModeBanner: false,
+
+        locale: const Locale('ru'),
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [
+          Locale('ru'),
+          Locale('en'),
+        ],
+
+        theme: AppThemes.buildLightTheme(),
+        darkTheme: AppThemes.buildDarkTheme(),
+        themeMode: themeMode,
+
+        home: HomeScreen(db: db),
+      ),
     );
   }
 

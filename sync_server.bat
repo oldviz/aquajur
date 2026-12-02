@@ -1,0 +1,1 @@
+C:\Users\vis\AppData\Local\Programs\Python\Python315\python.exe sync_server.py --port 8765 --token QKPKTUXwUUmLJkNozzo8_uBH5HcMMbZew7Ajm5YcRMU --data C:\dev\aqarium-data.json

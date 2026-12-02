@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-
 import '../../../database/app_database.dart';
-import '../../../database/tables.dart';
 import '../../../widgets/form_helpers.dart';
 import '../../../widgets/type_label.dart';
 import '../../../widgets/type_picker.dart';
@@ -34,14 +32,12 @@ enum _FertilizerStep {
 
 class _FertilizerFormState extends State<FertilizerForm> {
   late _FertilizerStep _step;
-
   late String? _typeId;
   String? _typeName;
 
   late final TextEditingController _dosage = TextEditingController(
     text: widget.existing == null ? '' : widget.existing!.dosage.toString(),
   );
-
   late final TextEditingController _total = TextEditingController(
     text: widget.existing == null
         ? ''
@@ -52,16 +48,13 @@ class _FertilizerFormState extends State<FertilizerForm> {
   final FocusNode _totalFocus = FocusNode();
 
   late DateTime _date;
-
   bool _isUpdating = false;
 
   @override
   void initState() {
     super.initState();
-
     _date = widget.existing?.actionDate ?? DateTime.now();
     _typeId = widget.existing?.fertilizerTypeId;
-
     _step = widget.existing == null
         ? _FertilizerStep.type
         : _FertilizerStep.details;
@@ -86,13 +79,10 @@ class _FertilizerFormState extends State<FertilizerForm> {
   void dispose() {
     _dosage.removeListener(_onDosageChanged);
     _total.removeListener(_onTotalChanged);
-
     _dosage.dispose();
     _total.dispose();
-
     _dosageFocus.dispose();
     _totalFocus.dispose();
-
     super.dispose();
   }
 
@@ -104,7 +94,6 @@ class _FertilizerFormState extends State<FertilizerForm> {
   void _goToTypeStep() {
     widget.wizard.expectKeyboard(false);
     FocusManager.instance.primaryFocus?.unfocus();
-
     setState(() {
       _step = _FertilizerStep.type;
     });
@@ -116,38 +105,113 @@ class _FertilizerFormState extends State<FertilizerForm> {
       _typeName = name;
       _step = _FertilizerStep.details;
     });
-
     _enterDetails();
   }
 
   Future<void> _resolveTypeName() async {
     final typeId = _typeId;
-
     if (typeId == null) {
       _goToTypeStep();
       return;
     }
-
     final types = await widget.db.watchFertilizerTypes().first;
-
     String? name;
-
     for (final type in types) {
       if (type.id == typeId) {
         name = type.name;
         break;
       }
     }
-
     if (!mounted) return;
-
     if (name == null) {
       _goToTypeStep();
       return;
     }
-
     setState(() {
       _typeName = name;
+    });
+  }
+
+  /// Показывает диалог ввода параметров для расчета ДОЗИРОВКИ (мг/мл)
+  void _showCalculatorDialog() {
+    final TextEditingController refDoseController = TextEditingController();
+    final TextEditingController refVolController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: const Text('Калькулятор дозы'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: refDoseController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Рекомендуемая доза',
+                  hintText: 'Например: 10',
+                  suffixText: 'мг или мл', // Единица измерения всего вещества
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: refVolController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Базовый объем',
+                  hintText: 'На сколько литров эта доза?',
+                  suffixText: 'л',
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Ваш аквариум: ${widget.aquariumVolume} л',
+                style: TextStyle(color: Theme.of(ctx).colorScheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final doseStr = refDoseController.text.replaceAll(',', '.');
+                final volStr = refVolController.text.replaceAll(',', '.');
+                final refDose = double.tryParse(doseStr);
+                final refVol = double.tryParse(volStr);
+
+                if (refDose != null && refVol != null && refVol > 0) {
+                  // ФОРМУЛА: сколько ВЕЩЕСТВА нужно на мой объём?
+                  // Пример: 10 мг на 100 л. Мой объём 250 л.
+                  // Расчёт: (10 / 100) * 250 = 25 мг.
+                  final calculatedTotalAmount =
+                      (refDose / refVol) * widget.aquariumVolume;
+
+                  // 1. Записываем результат в поле "Всего внесено".
+                  _total.text = calculatedTotalAmount.toStringAsFixed(2);
+
+                  // 2. Явный расчёт дозировки (мг/л): Всего / Объём.
+                  final calculatedDosagePerLiter =
+                      calculatedTotalAmount / widget.aquariumVolume;
+                  _dosage.text = calculatedDosagePerLiter.toStringAsFixed(4);
+                } else {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('Введите корректные числа')),
+                  );
+                }
+                Navigator.pop(ctx);
+              },
+              child: const Text('Рассчитать'),
+            ),
+          ],
+        );
+      },
+    ).then((_) {
+      refDoseController.dispose();
+      refVolController.dispose();
     });
   }
 
@@ -157,45 +221,35 @@ class _FertilizerFormState extends State<FertilizerForm> {
       title: 'Новое удобрение',
       hint: 'Формат: Fe: Железо',
     );
-
     if (name == null) return;
-
     final id = await widget.db.addFertilizerType(name);
-
     if (id.isEmpty) return;
-
     _selectType(id, name);
   }
 
   void _onDosageChanged() {
     if (_isUpdating) return;
     _isUpdating = true;
-
     final dosage = parseDouble(_dosage.text);
-
     if (dosage != null && dosage > 0) {
       final total = dosage * widget.aquariumVolume;
       _total.text = total.toStringAsFixed(2);
     } else {
       _total.text = '';
     }
-
     _isUpdating = false;
   }
 
   void _onTotalChanged() {
     if (_isUpdating) return;
     _isUpdating = true;
-
     final total = parseDouble(_total.text);
-
     if (total != null && total > 0 && widget.aquariumVolume > 0) {
       final dosage = total / widget.aquariumVolume;
       _dosage.text = dosage.toStringAsFixed(4);
     } else {
       _dosage.text = '';
     }
-
     _isUpdating = false;
   }
 
@@ -203,7 +257,6 @@ class _FertilizerFormState extends State<FertilizerForm> {
     final typeId = _typeId;
     final dosage = parseDouble(_dosage.text);
     final total = parseDouble(_total.text);
-
     if (typeId == null || dosage == null || total == null) return;
 
     await widget.db.saveFertilizer(
@@ -215,7 +268,10 @@ class _FertilizerFormState extends State<FertilizerForm> {
       _date,
     );
 
-    if (mounted) Navigator.pop(context);
+    if (mounted) {
+      // ВОЗВРАЩАЕМ ДАТУ СОЗДАНИЯ ЗАПИСИ ДЛЯ ПЕРЕКЛЮЧЕНИЯ ВКЛАДКИ
+      Navigator.pop(context, _date);
+    }
   }
 
   @override
@@ -225,7 +281,6 @@ class _FertilizerFormState extends State<FertilizerForm> {
         stream: widget.db.watchFertilizerTypes(),
         builder: (_, snapshot) {
           final types = snapshot.data ?? [];
-
           final isLoading =
               snapshot.connectionState == ConnectionState.waiting &&
                   types.isEmpty;
@@ -261,6 +316,15 @@ class _FertilizerFormState extends State<FertilizerForm> {
                   label: _typeName ?? 'Загрузка…',
                 ),
               ),
+              // КНОПКА КАЛЬКУЛЯТОРА
+              IconButton(
+                onPressed: _showCalculatorDialog,
+                tooltip: 'Калькулятор дозировки',
+                icon: Icon(
+                  Icons.calculate_outlined,
+                  color: colorScheme.primary,
+                ),
+              ),
               IconButton(
                 onPressed: _goToTypeStep,
                 tooltip: 'Изменить тип',
@@ -283,12 +347,14 @@ class _FertilizerFormState extends State<FertilizerForm> {
             controller: _dosage,
             focusNode: _dosageFocus,
             label: 'Дозировка (мг/л)',
+            decimal: true,
           ),
           NumberFormField(
             controller: _total,
             focusNode: _totalFocus,
             label: 'Всего внесено (мг или мл)',
             helperText: 'Объём аквариума: ${widget.aquariumVolume} л',
+            decimal: true,
           ),
           FormDateTimeField(
             label: 'Дата',

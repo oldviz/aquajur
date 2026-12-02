@@ -42,6 +42,57 @@ class $AquariumsTable extends Aquariums
   late final GeneratedColumn<double> heightCm = GeneratedColumn<double>(
       'height_cm', aliasedName, false,
       type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _glassThicknessMmMeta =
+      const VerificationMeta('glassThicknessMm');
+  @override
+  late final GeneratedColumn<double> glassThicknessMm = GeneratedColumn<double>(
+      'glass_thickness_mm', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(5.0));
+  static const VerificationMeta _airGapCmMeta =
+      const VerificationMeta('airGapCm');
+  @override
+  late final GeneratedColumn<double> airGapCm = GeneratedColumn<double>(
+      'air_gap_cm', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(3.0));
+  static const VerificationMeta _substrateHeightCmMeta =
+      const VerificationMeta('substrateHeightCm');
+  @override
+  late final GeneratedColumn<double> substrateHeightCm =
+      GeneratedColumn<double>('substrate_height_cm', aliasedName, false,
+          type: DriftSqlType.double,
+          requiredDuringInsert: false,
+          defaultValue: const Constant(0.0));
+  static const VerificationMeta _substrateDisplacementFactorMeta =
+      const VerificationMeta('substrateDisplacementFactor');
+  @override
+  late final GeneratedColumn<double> substrateDisplacementFactor =
+      GeneratedColumn<double>(
+          'substrate_displacement_factor', aliasedName, false,
+          type: DriftSqlType.double,
+          requiredDuringInsert: false,
+          defaultValue: const Constant(0.25));
+  static const VerificationMeta _haBaseUrlMeta =
+      const VerificationMeta('haBaseUrl');
+  @override
+  late final GeneratedColumn<String> haBaseUrl = GeneratedColumn<String>(
+      'ha_base_url', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _haAccessTokenMeta =
+      const VerificationMeta('haAccessToken');
+  @override
+  late final GeneratedColumn<String> haAccessToken = GeneratedColumn<String>(
+      'ha_access_token', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _haTempEntityIdMeta =
+      const VerificationMeta('haTempEntityId');
+  @override
+  late final GeneratedColumn<String> haTempEntityId = GeneratedColumn<String>(
+      'ha_temp_entity_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _launchDateMeta =
       const VerificationMeta('launchDate');
   @override
@@ -78,6 +129,13 @@ class $AquariumsTable extends Aquariums
         lengthCm,
         widthCm,
         heightCm,
+        glassThicknessMm,
+        airGapCm,
+        substrateHeightCm,
+        substrateDisplacementFactor,
+        haBaseUrl,
+        haAccessToken,
+        haTempEntityId,
         launchDate,
         createdAt,
         updatedAt,
@@ -128,6 +186,47 @@ class $AquariumsTable extends Aquariums
     } else if (isInserting) {
       context.missing(_heightCmMeta);
     }
+    if (data.containsKey('glass_thickness_mm')) {
+      context.handle(
+          _glassThicknessMmMeta,
+          glassThicknessMm.isAcceptableOrUnknown(
+              data['glass_thickness_mm']!, _glassThicknessMmMeta));
+    }
+    if (data.containsKey('air_gap_cm')) {
+      context.handle(_airGapCmMeta,
+          airGapCm.isAcceptableOrUnknown(data['air_gap_cm']!, _airGapCmMeta));
+    }
+    if (data.containsKey('substrate_height_cm')) {
+      context.handle(
+          _substrateHeightCmMeta,
+          substrateHeightCm.isAcceptableOrUnknown(
+              data['substrate_height_cm']!, _substrateHeightCmMeta));
+    }
+    if (data.containsKey('substrate_displacement_factor')) {
+      context.handle(
+          _substrateDisplacementFactorMeta,
+          substrateDisplacementFactor.isAcceptableOrUnknown(
+              data['substrate_displacement_factor']!,
+              _substrateDisplacementFactorMeta));
+    }
+    if (data.containsKey('ha_base_url')) {
+      context.handle(
+          _haBaseUrlMeta,
+          haBaseUrl.isAcceptableOrUnknown(
+              data['ha_base_url']!, _haBaseUrlMeta));
+    }
+    if (data.containsKey('ha_access_token')) {
+      context.handle(
+          _haAccessTokenMeta,
+          haAccessToken.isAcceptableOrUnknown(
+              data['ha_access_token']!, _haAccessTokenMeta));
+    }
+    if (data.containsKey('ha_temp_entity_id')) {
+      context.handle(
+          _haTempEntityIdMeta,
+          haTempEntityId.isAcceptableOrUnknown(
+              data['ha_temp_entity_id']!, _haTempEntityIdMeta));
+    }
     if (data.containsKey('launch_date')) {
       context.handle(
           _launchDateMeta,
@@ -171,6 +270,21 @@ class $AquariumsTable extends Aquariums
           .read(DriftSqlType.double, data['${effectivePrefix}width_cm'])!,
       heightCm: attachedDatabase.typeMapping
           .read(DriftSqlType.double, data['${effectivePrefix}height_cm'])!,
+      glassThicknessMm: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}glass_thickness_mm'])!,
+      airGapCm: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}air_gap_cm'])!,
+      substrateHeightCm: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}substrate_height_cm'])!,
+      substrateDisplacementFactor: attachedDatabase.typeMapping.read(
+          DriftSqlType.double,
+          data['${effectivePrefix}substrate_displacement_factor'])!,
+      haBaseUrl: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}ha_base_url']),
+      haAccessToken: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}ha_access_token']),
+      haTempEntityId: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}ha_temp_entity_id']),
       launchDate: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}launch_date']),
       createdAt: attachedDatabase.typeMapping
@@ -195,6 +309,13 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
   final double lengthCm;
   final double widthCm;
   final double heightCm;
+  final double glassThicknessMm;
+  final double airGapCm;
+  final double substrateHeightCm;
+  final double substrateDisplacementFactor;
+  final String? haBaseUrl;
+  final String? haAccessToken;
+  final String? haTempEntityId;
   final DateTime? launchDate;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -206,6 +327,13 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
       required this.lengthCm,
       required this.widthCm,
       required this.heightCm,
+      required this.glassThicknessMm,
+      required this.airGapCm,
+      required this.substrateHeightCm,
+      required this.substrateDisplacementFactor,
+      this.haBaseUrl,
+      this.haAccessToken,
+      this.haTempEntityId,
       this.launchDate,
       required this.createdAt,
       required this.updatedAt,
@@ -219,6 +347,20 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
     map['length_cm'] = Variable<double>(lengthCm);
     map['width_cm'] = Variable<double>(widthCm);
     map['height_cm'] = Variable<double>(heightCm);
+    map['glass_thickness_mm'] = Variable<double>(glassThicknessMm);
+    map['air_gap_cm'] = Variable<double>(airGapCm);
+    map['substrate_height_cm'] = Variable<double>(substrateHeightCm);
+    map['substrate_displacement_factor'] =
+        Variable<double>(substrateDisplacementFactor);
+    if (!nullToAbsent || haBaseUrl != null) {
+      map['ha_base_url'] = Variable<String>(haBaseUrl);
+    }
+    if (!nullToAbsent || haAccessToken != null) {
+      map['ha_access_token'] = Variable<String>(haAccessToken);
+    }
+    if (!nullToAbsent || haTempEntityId != null) {
+      map['ha_temp_entity_id'] = Variable<String>(haTempEntityId);
+    }
     if (!nullToAbsent || launchDate != null) {
       map['launch_date'] = Variable<DateTime>(launchDate);
     }
@@ -236,6 +378,19 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
       lengthCm: Value(lengthCm),
       widthCm: Value(widthCm),
       heightCm: Value(heightCm),
+      glassThicknessMm: Value(glassThicknessMm),
+      airGapCm: Value(airGapCm),
+      substrateHeightCm: Value(substrateHeightCm),
+      substrateDisplacementFactor: Value(substrateDisplacementFactor),
+      haBaseUrl: haBaseUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(haBaseUrl),
+      haAccessToken: haAccessToken == null && nullToAbsent
+          ? const Value.absent()
+          : Value(haAccessToken),
+      haTempEntityId: haTempEntityId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(haTempEntityId),
       launchDate: launchDate == null && nullToAbsent
           ? const Value.absent()
           : Value(launchDate),
@@ -255,6 +410,14 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
       lengthCm: serializer.fromJson<double>(json['lengthCm']),
       widthCm: serializer.fromJson<double>(json['widthCm']),
       heightCm: serializer.fromJson<double>(json['heightCm']),
+      glassThicknessMm: serializer.fromJson<double>(json['glassThicknessMm']),
+      airGapCm: serializer.fromJson<double>(json['airGapCm']),
+      substrateHeightCm: serializer.fromJson<double>(json['substrateHeightCm']),
+      substrateDisplacementFactor:
+          serializer.fromJson<double>(json['substrateDisplacementFactor']),
+      haBaseUrl: serializer.fromJson<String?>(json['haBaseUrl']),
+      haAccessToken: serializer.fromJson<String?>(json['haAccessToken']),
+      haTempEntityId: serializer.fromJson<String?>(json['haTempEntityId']),
       launchDate: serializer.fromJson<DateTime?>(json['launchDate']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -271,6 +434,14 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
       'lengthCm': serializer.toJson<double>(lengthCm),
       'widthCm': serializer.toJson<double>(widthCm),
       'heightCm': serializer.toJson<double>(heightCm),
+      'glassThicknessMm': serializer.toJson<double>(glassThicknessMm),
+      'airGapCm': serializer.toJson<double>(airGapCm),
+      'substrateHeightCm': serializer.toJson<double>(substrateHeightCm),
+      'substrateDisplacementFactor':
+          serializer.toJson<double>(substrateDisplacementFactor),
+      'haBaseUrl': serializer.toJson<String?>(haBaseUrl),
+      'haAccessToken': serializer.toJson<String?>(haAccessToken),
+      'haTempEntityId': serializer.toJson<String?>(haTempEntityId),
       'launchDate': serializer.toJson<DateTime?>(launchDate),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -285,6 +456,13 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
           double? lengthCm,
           double? widthCm,
           double? heightCm,
+          double? glassThicknessMm,
+          double? airGapCm,
+          double? substrateHeightCm,
+          double? substrateDisplacementFactor,
+          Value<String?> haBaseUrl = const Value.absent(),
+          Value<String?> haAccessToken = const Value.absent(),
+          Value<String?> haTempEntityId = const Value.absent(),
           Value<DateTime?> launchDate = const Value.absent(),
           DateTime? createdAt,
           DateTime? updatedAt,
@@ -296,6 +474,16 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
         lengthCm: lengthCm ?? this.lengthCm,
         widthCm: widthCm ?? this.widthCm,
         heightCm: heightCm ?? this.heightCm,
+        glassThicknessMm: glassThicknessMm ?? this.glassThicknessMm,
+        airGapCm: airGapCm ?? this.airGapCm,
+        substrateHeightCm: substrateHeightCm ?? this.substrateHeightCm,
+        substrateDisplacementFactor:
+            substrateDisplacementFactor ?? this.substrateDisplacementFactor,
+        haBaseUrl: haBaseUrl.present ? haBaseUrl.value : this.haBaseUrl,
+        haAccessToken:
+            haAccessToken.present ? haAccessToken.value : this.haAccessToken,
+        haTempEntityId:
+            haTempEntityId.present ? haTempEntityId.value : this.haTempEntityId,
         launchDate: launchDate.present ? launchDate.value : this.launchDate,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
@@ -309,6 +497,23 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
       lengthCm: data.lengthCm.present ? data.lengthCm.value : this.lengthCm,
       widthCm: data.widthCm.present ? data.widthCm.value : this.widthCm,
       heightCm: data.heightCm.present ? data.heightCm.value : this.heightCm,
+      glassThicknessMm: data.glassThicknessMm.present
+          ? data.glassThicknessMm.value
+          : this.glassThicknessMm,
+      airGapCm: data.airGapCm.present ? data.airGapCm.value : this.airGapCm,
+      substrateHeightCm: data.substrateHeightCm.present
+          ? data.substrateHeightCm.value
+          : this.substrateHeightCm,
+      substrateDisplacementFactor: data.substrateDisplacementFactor.present
+          ? data.substrateDisplacementFactor.value
+          : this.substrateDisplacementFactor,
+      haBaseUrl: data.haBaseUrl.present ? data.haBaseUrl.value : this.haBaseUrl,
+      haAccessToken: data.haAccessToken.present
+          ? data.haAccessToken.value
+          : this.haAccessToken,
+      haTempEntityId: data.haTempEntityId.present
+          ? data.haTempEntityId.value
+          : this.haTempEntityId,
       launchDate:
           data.launchDate.present ? data.launchDate.value : this.launchDate,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
@@ -326,6 +531,13 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
           ..write('lengthCm: $lengthCm, ')
           ..write('widthCm: $widthCm, ')
           ..write('heightCm: $heightCm, ')
+          ..write('glassThicknessMm: $glassThicknessMm, ')
+          ..write('airGapCm: $airGapCm, ')
+          ..write('substrateHeightCm: $substrateHeightCm, ')
+          ..write('substrateDisplacementFactor: $substrateDisplacementFactor, ')
+          ..write('haBaseUrl: $haBaseUrl, ')
+          ..write('haAccessToken: $haAccessToken, ')
+          ..write('haTempEntityId: $haTempEntityId, ')
           ..write('launchDate: $launchDate, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -335,8 +547,24 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
   }
 
   @override
-  int get hashCode => Object.hash(id, name, volume, lengthCm, widthCm, heightCm,
-      launchDate, createdAt, updatedAt, deleted);
+  int get hashCode => Object.hash(
+      id,
+      name,
+      volume,
+      lengthCm,
+      widthCm,
+      heightCm,
+      glassThicknessMm,
+      airGapCm,
+      substrateHeightCm,
+      substrateDisplacementFactor,
+      haBaseUrl,
+      haAccessToken,
+      haTempEntityId,
+      launchDate,
+      createdAt,
+      updatedAt,
+      deleted);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -347,6 +575,14 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
           other.lengthCm == this.lengthCm &&
           other.widthCm == this.widthCm &&
           other.heightCm == this.heightCm &&
+          other.glassThicknessMm == this.glassThicknessMm &&
+          other.airGapCm == this.airGapCm &&
+          other.substrateHeightCm == this.substrateHeightCm &&
+          other.substrateDisplacementFactor ==
+              this.substrateDisplacementFactor &&
+          other.haBaseUrl == this.haBaseUrl &&
+          other.haAccessToken == this.haAccessToken &&
+          other.haTempEntityId == this.haTempEntityId &&
           other.launchDate == this.launchDate &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -360,6 +596,13 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
   final Value<double> lengthCm;
   final Value<double> widthCm;
   final Value<double> heightCm;
+  final Value<double> glassThicknessMm;
+  final Value<double> airGapCm;
+  final Value<double> substrateHeightCm;
+  final Value<double> substrateDisplacementFactor;
+  final Value<String?> haBaseUrl;
+  final Value<String?> haAccessToken;
+  final Value<String?> haTempEntityId;
   final Value<DateTime?> launchDate;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -372,6 +615,13 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
     this.lengthCm = const Value.absent(),
     this.widthCm = const Value.absent(),
     this.heightCm = const Value.absent(),
+    this.glassThicknessMm = const Value.absent(),
+    this.airGapCm = const Value.absent(),
+    this.substrateHeightCm = const Value.absent(),
+    this.substrateDisplacementFactor = const Value.absent(),
+    this.haBaseUrl = const Value.absent(),
+    this.haAccessToken = const Value.absent(),
+    this.haTempEntityId = const Value.absent(),
     this.launchDate = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -385,6 +635,13 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
     required double lengthCm,
     required double widthCm,
     required double heightCm,
+    this.glassThicknessMm = const Value.absent(),
+    this.airGapCm = const Value.absent(),
+    this.substrateHeightCm = const Value.absent(),
+    this.substrateDisplacementFactor = const Value.absent(),
+    this.haBaseUrl = const Value.absent(),
+    this.haAccessToken = const Value.absent(),
+    this.haTempEntityId = const Value.absent(),
     this.launchDate = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -405,6 +662,13 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
     Expression<double>? lengthCm,
     Expression<double>? widthCm,
     Expression<double>? heightCm,
+    Expression<double>? glassThicknessMm,
+    Expression<double>? airGapCm,
+    Expression<double>? substrateHeightCm,
+    Expression<double>? substrateDisplacementFactor,
+    Expression<String>? haBaseUrl,
+    Expression<String>? haAccessToken,
+    Expression<String>? haTempEntityId,
     Expression<DateTime>? launchDate,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -418,6 +682,14 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
       if (lengthCm != null) 'length_cm': lengthCm,
       if (widthCm != null) 'width_cm': widthCm,
       if (heightCm != null) 'height_cm': heightCm,
+      if (glassThicknessMm != null) 'glass_thickness_mm': glassThicknessMm,
+      if (airGapCm != null) 'air_gap_cm': airGapCm,
+      if (substrateHeightCm != null) 'substrate_height_cm': substrateHeightCm,
+      if (substrateDisplacementFactor != null)
+        'substrate_displacement_factor': substrateDisplacementFactor,
+      if (haBaseUrl != null) 'ha_base_url': haBaseUrl,
+      if (haAccessToken != null) 'ha_access_token': haAccessToken,
+      if (haTempEntityId != null) 'ha_temp_entity_id': haTempEntityId,
       if (launchDate != null) 'launch_date': launchDate,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -433,6 +705,13 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
       Value<double>? lengthCm,
       Value<double>? widthCm,
       Value<double>? heightCm,
+      Value<double>? glassThicknessMm,
+      Value<double>? airGapCm,
+      Value<double>? substrateHeightCm,
+      Value<double>? substrateDisplacementFactor,
+      Value<String?>? haBaseUrl,
+      Value<String?>? haAccessToken,
+      Value<String?>? haTempEntityId,
       Value<DateTime?>? launchDate,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
@@ -445,6 +724,14 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
       lengthCm: lengthCm ?? this.lengthCm,
       widthCm: widthCm ?? this.widthCm,
       heightCm: heightCm ?? this.heightCm,
+      glassThicknessMm: glassThicknessMm ?? this.glassThicknessMm,
+      airGapCm: airGapCm ?? this.airGapCm,
+      substrateHeightCm: substrateHeightCm ?? this.substrateHeightCm,
+      substrateDisplacementFactor:
+          substrateDisplacementFactor ?? this.substrateDisplacementFactor,
+      haBaseUrl: haBaseUrl ?? this.haBaseUrl,
+      haAccessToken: haAccessToken ?? this.haAccessToken,
+      haTempEntityId: haTempEntityId ?? this.haTempEntityId,
       launchDate: launchDate ?? this.launchDate,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -474,6 +761,28 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
     if (heightCm.present) {
       map['height_cm'] = Variable<double>(heightCm.value);
     }
+    if (glassThicknessMm.present) {
+      map['glass_thickness_mm'] = Variable<double>(glassThicknessMm.value);
+    }
+    if (airGapCm.present) {
+      map['air_gap_cm'] = Variable<double>(airGapCm.value);
+    }
+    if (substrateHeightCm.present) {
+      map['substrate_height_cm'] = Variable<double>(substrateHeightCm.value);
+    }
+    if (substrateDisplacementFactor.present) {
+      map['substrate_displacement_factor'] =
+          Variable<double>(substrateDisplacementFactor.value);
+    }
+    if (haBaseUrl.present) {
+      map['ha_base_url'] = Variable<String>(haBaseUrl.value);
+    }
+    if (haAccessToken.present) {
+      map['ha_access_token'] = Variable<String>(haAccessToken.value);
+    }
+    if (haTempEntityId.present) {
+      map['ha_temp_entity_id'] = Variable<String>(haTempEntityId.value);
+    }
     if (launchDate.present) {
       map['launch_date'] = Variable<DateTime>(launchDate.value);
     }
@@ -501,6 +810,13 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
           ..write('lengthCm: $lengthCm, ')
           ..write('widthCm: $widthCm, ')
           ..write('heightCm: $heightCm, ')
+          ..write('glassThicknessMm: $glassThicknessMm, ')
+          ..write('airGapCm: $airGapCm, ')
+          ..write('substrateHeightCm: $substrateHeightCm, ')
+          ..write('substrateDisplacementFactor: $substrateDisplacementFactor, ')
+          ..write('haBaseUrl: $haBaseUrl, ')
+          ..write('haAccessToken: $haAccessToken, ')
+          ..write('haTempEntityId: $haTempEntityId, ')
           ..write('launchDate: $launchDate, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -554,6 +870,12 @@ class $AquariumLightsTable extends AquariumLights
   late final GeneratedColumn<String> endTime = GeneratedColumn<String>(
       'end_time', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _haSwitchEntityIdMeta =
+      const VerificationMeta('haSwitchEntityId');
+  @override
+  late final GeneratedColumn<String> haSwitchEntityId = GeneratedColumn<String>(
+      'ha_switch_entity_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _updatedAtMeta =
       const VerificationMeta('updatedAt');
   @override
@@ -578,6 +900,7 @@ class $AquariumLightsTable extends AquariumLights
         powerW,
         startTime,
         endTime,
+        haSwitchEntityId,
         updatedAt,
         deleted
       ];
@@ -628,6 +951,12 @@ class $AquariumLightsTable extends AquariumLights
     } else if (isInserting) {
       context.missing(_endTimeMeta);
     }
+    if (data.containsKey('ha_switch_entity_id')) {
+      context.handle(
+          _haSwitchEntityIdMeta,
+          haSwitchEntityId.isAcceptableOrUnknown(
+              data['ha_switch_entity_id']!, _haSwitchEntityIdMeta));
+    }
     if (data.containsKey('updated_at')) {
       context.handle(_updatedAtMeta,
           updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
@@ -659,6 +988,8 @@ class $AquariumLightsTable extends AquariumLights
           .read(DriftSqlType.string, data['${effectivePrefix}start_time'])!,
       endTime: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}end_time'])!,
+      haSwitchEntityId: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}ha_switch_entity_id']),
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
       deleted: attachedDatabase.typeMapping
@@ -679,6 +1010,10 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
   final double powerW;
   final String startTime;
   final String endTime;
+
+  /// Entity ID выключателя/реле света в Home Assistant
+  /// (например: switch.aquarium_light). Пусто = свет не управляется.
+  final String? haSwitchEntityId;
   final DateTime updatedAt;
   final bool deleted;
   const AquariumLight(
@@ -688,6 +1023,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
       required this.powerW,
       required this.startTime,
       required this.endTime,
+      this.haSwitchEntityId,
       required this.updatedAt,
       required this.deleted});
   @override
@@ -699,6 +1035,9 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
     map['power_w'] = Variable<double>(powerW);
     map['start_time'] = Variable<String>(startTime);
     map['end_time'] = Variable<String>(endTime);
+    if (!nullToAbsent || haSwitchEntityId != null) {
+      map['ha_switch_entity_id'] = Variable<String>(haSwitchEntityId);
+    }
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['deleted'] = Variable<bool>(deleted);
     return map;
@@ -712,6 +1051,9 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
       powerW: Value(powerW),
       startTime: Value(startTime),
       endTime: Value(endTime),
+      haSwitchEntityId: haSwitchEntityId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(haSwitchEntityId),
       updatedAt: Value(updatedAt),
       deleted: Value(deleted),
     );
@@ -727,6 +1069,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
       powerW: serializer.fromJson<double>(json['powerW']),
       startTime: serializer.fromJson<String>(json['startTime']),
       endTime: serializer.fromJson<String>(json['endTime']),
+      haSwitchEntityId: serializer.fromJson<String?>(json['haSwitchEntityId']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deleted: serializer.fromJson<bool>(json['deleted']),
     );
@@ -741,6 +1084,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
       'powerW': serializer.toJson<double>(powerW),
       'startTime': serializer.toJson<String>(startTime),
       'endTime': serializer.toJson<String>(endTime),
+      'haSwitchEntityId': serializer.toJson<String?>(haSwitchEntityId),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deleted': serializer.toJson<bool>(deleted),
     };
@@ -753,6 +1097,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
           double? powerW,
           String? startTime,
           String? endTime,
+          Value<String?> haSwitchEntityId = const Value.absent(),
           DateTime? updatedAt,
           bool? deleted}) =>
       AquariumLight(
@@ -762,6 +1107,9 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
         powerW: powerW ?? this.powerW,
         startTime: startTime ?? this.startTime,
         endTime: endTime ?? this.endTime,
+        haSwitchEntityId: haSwitchEntityId.present
+            ? haSwitchEntityId.value
+            : this.haSwitchEntityId,
         updatedAt: updatedAt ?? this.updatedAt,
         deleted: deleted ?? this.deleted,
       );
@@ -774,6 +1122,9 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
       powerW: data.powerW.present ? data.powerW.value : this.powerW,
       startTime: data.startTime.present ? data.startTime.value : this.startTime,
       endTime: data.endTime.present ? data.endTime.value : this.endTime,
+      haSwitchEntityId: data.haSwitchEntityId.present
+          ? data.haSwitchEntityId.value
+          : this.haSwitchEntityId,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
     );
@@ -788,6 +1139,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
           ..write('powerW: $powerW, ')
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
+          ..write('haSwitchEntityId: $haSwitchEntityId, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted')
           ..write(')'))
@@ -796,7 +1148,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
 
   @override
   int get hashCode => Object.hash(id, aquariumId, lightType, powerW, startTime,
-      endTime, updatedAt, deleted);
+      endTime, haSwitchEntityId, updatedAt, deleted);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -807,6 +1159,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
           other.powerW == this.powerW &&
           other.startTime == this.startTime &&
           other.endTime == this.endTime &&
+          other.haSwitchEntityId == this.haSwitchEntityId &&
           other.updatedAt == this.updatedAt &&
           other.deleted == this.deleted);
 }
@@ -818,6 +1171,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
   final Value<double> powerW;
   final Value<String> startTime;
   final Value<String> endTime;
+  final Value<String?> haSwitchEntityId;
   final Value<DateTime> updatedAt;
   final Value<bool> deleted;
   final Value<int> rowid;
@@ -828,6 +1182,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
     this.powerW = const Value.absent(),
     this.startTime = const Value.absent(),
     this.endTime = const Value.absent(),
+    this.haSwitchEntityId = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deleted = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -839,6 +1194,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
     required double powerW,
     required String startTime,
     required String endTime,
+    this.haSwitchEntityId = const Value.absent(),
     required DateTime updatedAt,
     this.deleted = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -856,6 +1212,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
     Expression<double>? powerW,
     Expression<String>? startTime,
     Expression<String>? endTime,
+    Expression<String>? haSwitchEntityId,
     Expression<DateTime>? updatedAt,
     Expression<bool>? deleted,
     Expression<int>? rowid,
@@ -867,6 +1224,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
       if (powerW != null) 'power_w': powerW,
       if (startTime != null) 'start_time': startTime,
       if (endTime != null) 'end_time': endTime,
+      if (haSwitchEntityId != null) 'ha_switch_entity_id': haSwitchEntityId,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deleted != null) 'deleted': deleted,
       if (rowid != null) 'rowid': rowid,
@@ -880,6 +1238,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
       Value<double>? powerW,
       Value<String>? startTime,
       Value<String>? endTime,
+      Value<String?>? haSwitchEntityId,
       Value<DateTime>? updatedAt,
       Value<bool>? deleted,
       Value<int>? rowid}) {
@@ -890,6 +1249,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
       powerW: powerW ?? this.powerW,
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
+      haSwitchEntityId: haSwitchEntityId ?? this.haSwitchEntityId,
       updatedAt: updatedAt ?? this.updatedAt,
       deleted: deleted ?? this.deleted,
       rowid: rowid ?? this.rowid,
@@ -917,6 +1277,9 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
     if (endTime.present) {
       map['end_time'] = Variable<String>(endTime.value);
     }
+    if (haSwitchEntityId.present) {
+      map['ha_switch_entity_id'] = Variable<String>(haSwitchEntityId.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -938,6 +1301,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
           ..write('powerW: $powerW, ')
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
+          ..write('haSwitchEntityId: $haSwitchEntityId, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
           ..write('rowid: $rowid')
@@ -3892,6 +4256,13 @@ typedef $$AquariumsTableCreateCompanionBuilder = AquariumsCompanion Function({
   required double lengthCm,
   required double widthCm,
   required double heightCm,
+  Value<double> glassThicknessMm,
+  Value<double> airGapCm,
+  Value<double> substrateHeightCm,
+  Value<double> substrateDisplacementFactor,
+  Value<String?> haBaseUrl,
+  Value<String?> haAccessToken,
+  Value<String?> haTempEntityId,
   Value<DateTime?> launchDate,
   required DateTime createdAt,
   required DateTime updatedAt,
@@ -3905,6 +4276,13 @@ typedef $$AquariumsTableUpdateCompanionBuilder = AquariumsCompanion Function({
   Value<double> lengthCm,
   Value<double> widthCm,
   Value<double> heightCm,
+  Value<double> glassThicknessMm,
+  Value<double> airGapCm,
+  Value<double> substrateHeightCm,
+  Value<double> substrateDisplacementFactor,
+  Value<String?> haBaseUrl,
+  Value<String?> haAccessToken,
+  Value<String?> haTempEntityId,
   Value<DateTime?> launchDate,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -4033,6 +4411,31 @@ class $$AquariumsTableFilterComposer
 
   ColumnFilters<double> get heightCm => $composableBuilder(
       column: $table.heightCm, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get glassThicknessMm => $composableBuilder(
+      column: $table.glassThicknessMm,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get airGapCm => $composableBuilder(
+      column: $table.airGapCm, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get substrateHeightCm => $composableBuilder(
+      column: $table.substrateHeightCm,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get substrateDisplacementFactor => $composableBuilder(
+      column: $table.substrateDisplacementFactor,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get haBaseUrl => $composableBuilder(
+      column: $table.haBaseUrl, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get haAccessToken => $composableBuilder(
+      column: $table.haAccessToken, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get haTempEntityId => $composableBuilder(
+      column: $table.haTempEntityId,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get launchDate => $composableBuilder(
       column: $table.launchDate, builder: (column) => ColumnFilters(column));
@@ -4202,6 +4605,32 @@ class $$AquariumsTableOrderingComposer
   ColumnOrderings<double> get heightCm => $composableBuilder(
       column: $table.heightCm, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<double> get glassThicknessMm => $composableBuilder(
+      column: $table.glassThicknessMm,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get airGapCm => $composableBuilder(
+      column: $table.airGapCm, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get substrateHeightCm => $composableBuilder(
+      column: $table.substrateHeightCm,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get substrateDisplacementFactor => $composableBuilder(
+      column: $table.substrateDisplacementFactor,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get haBaseUrl => $composableBuilder(
+      column: $table.haBaseUrl, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get haAccessToken => $composableBuilder(
+      column: $table.haAccessToken,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get haTempEntityId => $composableBuilder(
+      column: $table.haTempEntityId,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get launchDate => $composableBuilder(
       column: $table.launchDate, builder: (column) => ColumnOrderings(column));
 
@@ -4241,6 +4670,27 @@ class $$AquariumsTableAnnotationComposer
 
   GeneratedColumn<double> get heightCm =>
       $composableBuilder(column: $table.heightCm, builder: (column) => column);
+
+  GeneratedColumn<double> get glassThicknessMm => $composableBuilder(
+      column: $table.glassThicknessMm, builder: (column) => column);
+
+  GeneratedColumn<double> get airGapCm =>
+      $composableBuilder(column: $table.airGapCm, builder: (column) => column);
+
+  GeneratedColumn<double> get substrateHeightCm => $composableBuilder(
+      column: $table.substrateHeightCm, builder: (column) => column);
+
+  GeneratedColumn<double> get substrateDisplacementFactor => $composableBuilder(
+      column: $table.substrateDisplacementFactor, builder: (column) => column);
+
+  GeneratedColumn<String> get haBaseUrl =>
+      $composableBuilder(column: $table.haBaseUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get haAccessToken => $composableBuilder(
+      column: $table.haAccessToken, builder: (column) => column);
+
+  GeneratedColumn<String> get haTempEntityId => $composableBuilder(
+      column: $table.haTempEntityId, builder: (column) => column);
 
   GeneratedColumn<DateTime> get launchDate => $composableBuilder(
       column: $table.launchDate, builder: (column) => column);
@@ -4419,6 +4869,13 @@ class $$AquariumsTableTableManager extends RootTableManager<
             Value<double> lengthCm = const Value.absent(),
             Value<double> widthCm = const Value.absent(),
             Value<double> heightCm = const Value.absent(),
+            Value<double> glassThicknessMm = const Value.absent(),
+            Value<double> airGapCm = const Value.absent(),
+            Value<double> substrateHeightCm = const Value.absent(),
+            Value<double> substrateDisplacementFactor = const Value.absent(),
+            Value<String?> haBaseUrl = const Value.absent(),
+            Value<String?> haAccessToken = const Value.absent(),
+            Value<String?> haTempEntityId = const Value.absent(),
             Value<DateTime?> launchDate = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
@@ -4432,6 +4889,13 @@ class $$AquariumsTableTableManager extends RootTableManager<
             lengthCm: lengthCm,
             widthCm: widthCm,
             heightCm: heightCm,
+            glassThicknessMm: glassThicknessMm,
+            airGapCm: airGapCm,
+            substrateHeightCm: substrateHeightCm,
+            substrateDisplacementFactor: substrateDisplacementFactor,
+            haBaseUrl: haBaseUrl,
+            haAccessToken: haAccessToken,
+            haTempEntityId: haTempEntityId,
             launchDate: launchDate,
             createdAt: createdAt,
             updatedAt: updatedAt,
@@ -4445,6 +4909,13 @@ class $$AquariumsTableTableManager extends RootTableManager<
             required double lengthCm,
             required double widthCm,
             required double heightCm,
+            Value<double> glassThicknessMm = const Value.absent(),
+            Value<double> airGapCm = const Value.absent(),
+            Value<double> substrateHeightCm = const Value.absent(),
+            Value<double> substrateDisplacementFactor = const Value.absent(),
+            Value<String?> haBaseUrl = const Value.absent(),
+            Value<String?> haAccessToken = const Value.absent(),
+            Value<String?> haTempEntityId = const Value.absent(),
             Value<DateTime?> launchDate = const Value.absent(),
             required DateTime createdAt,
             required DateTime updatedAt,
@@ -4458,6 +4929,13 @@ class $$AquariumsTableTableManager extends RootTableManager<
             lengthCm: lengthCm,
             widthCm: widthCm,
             heightCm: heightCm,
+            glassThicknessMm: glassThicknessMm,
+            airGapCm: airGapCm,
+            substrateHeightCm: substrateHeightCm,
+            substrateDisplacementFactor: substrateDisplacementFactor,
+            haBaseUrl: haBaseUrl,
+            haAccessToken: haAccessToken,
+            haTempEntityId: haTempEntityId,
             launchDate: launchDate,
             createdAt: createdAt,
             updatedAt: updatedAt,
@@ -4491,80 +4969,84 @@ class $$AquariumsTableTableManager extends RootTableManager<
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (aquariumLightsRefs)
-                    await $_getPrefetchedData<Aquarium, $AquariumsTable,
-                            AquariumLight>(
+                    await $_getPrefetchedDataByColumns<
+                            Aquarium,
+                            $AquariumsTable,
+                            AquariumLight,
+                            $AquariumLightsTable>(
                         currentTable: table,
                         referencedTable: $$AquariumsTableReferences
                             ._aquariumLightsRefsTable(db),
                         managerFromTypedResult: (p0) =>
                             $$AquariumsTableReferences(db, table, p0)
                                 .aquariumLightsRefs,
-                        referencedItemsForCurrentItem:
-                            (item, referencedItems) => referencedItems
-                                .where((e) => e.aquariumId == item.id),
+                        currentColumn: 'id',
+                        referencedColumn: 'aquarium_id',
                         typedResults: items),
                   if (waterTestsRefs)
-                    await $_getPrefetchedData<Aquarium, $AquariumsTable,
-                            WaterTest>(
+                    await $_getPrefetchedDataByColumns<Aquarium,
+                            $AquariumsTable, WaterTest, $WaterTestsTable>(
                         currentTable: table,
                         referencedTable:
                             $$AquariumsTableReferences._waterTestsRefsTable(db),
                         managerFromTypedResult: (p0) =>
                             $$AquariumsTableReferences(db, table, p0)
                                 .waterTestsRefs,
-                        referencedItemsForCurrentItem:
-                            (item, referencedItems) => referencedItems
-                                .where((e) => e.aquariumId == item.id),
+                        currentColumn: 'id',
+                        referencedColumn: 'aquarium_id',
                         typedResults: items),
                   if (fertilizerApplicationsRefs)
-                    await $_getPrefetchedData<Aquarium, $AquariumsTable,
-                            FertilizerApplication>(
+                    await $_getPrefetchedDataByColumns<
+                            Aquarium,
+                            $AquariumsTable,
+                            FertilizerApplication,
+                            $FertilizerApplicationsTable>(
                         currentTable: table,
                         referencedTable: $$AquariumsTableReferences
                             ._fertilizerApplicationsRefsTable(db),
                         managerFromTypedResult: (p0) =>
                             $$AquariumsTableReferences(db, table, p0)
                                 .fertilizerApplicationsRefs,
-                        referencedItemsForCurrentItem:
-                            (item, referencedItems) => referencedItems
-                                .where((e) => e.aquariumId == item.id),
+                        currentColumn: 'id',
+                        referencedColumn: 'aquarium_id',
                         typedResults: items),
                   if (maintenanceRecordsRefs)
-                    await $_getPrefetchedData<Aquarium, $AquariumsTable,
-                            MaintenanceRecord>(
+                    await $_getPrefetchedDataByColumns<
+                            Aquarium,
+                            $AquariumsTable,
+                            MaintenanceRecord,
+                            $MaintenanceRecordsTable>(
                         currentTable: table,
                         referencedTable: $$AquariumsTableReferences
                             ._maintenanceRecordsRefsTable(db),
                         managerFromTypedResult: (p0) =>
                             $$AquariumsTableReferences(db, table, p0)
                                 .maintenanceRecordsRefs,
-                        referencedItemsForCurrentItem:
-                            (item, referencedItems) => referencedItems
-                                .where((e) => e.aquariumId == item.id),
+                        currentColumn: 'id',
+                        referencedColumn: 'aquarium_id',
                         typedResults: items),
                   if (hydrobiontsRefs)
-                    await $_getPrefetchedData<Aquarium, $AquariumsTable,
-                            Hydrobiont>(
+                    await $_getPrefetchedDataByColumns<Aquarium,
+                            $AquariumsTable, Hydrobiont, $HydrobiontsTable>(
                         currentTable: table,
                         referencedTable: $$AquariumsTableReferences
                             ._hydrobiontsRefsTable(db),
                         managerFromTypedResult: (p0) =>
                             $$AquariumsTableReferences(db, table, p0)
                                 .hydrobiontsRefs,
-                        referencedItemsForCurrentItem:
-                            (item, referencedItems) => referencedItems
-                                .where((e) => e.aquariumId == item.id),
+                        currentColumn: 'id',
+                        referencedColumn: 'aquarium_id',
                         typedResults: items),
                   if (notesRefs)
-                    await $_getPrefetchedData<Aquarium, $AquariumsTable, Note>(
+                    await $_getPrefetchedDataByColumns<Aquarium,
+                            $AquariumsTable, Note, $NotesTable>(
                         currentTable: table,
                         referencedTable:
                             $$AquariumsTableReferences._notesRefsTable(db),
                         managerFromTypedResult: (p0) =>
                             $$AquariumsTableReferences(db, table, p0).notesRefs,
-                        referencedItemsForCurrentItem:
-                            (item, referencedItems) => referencedItems
-                                .where((e) => e.aquariumId == item.id),
+                        currentColumn: 'id',
+                        referencedColumn: 'aquarium_id',
                         typedResults: items)
                 ];
               },
@@ -4599,6 +5081,7 @@ typedef $$AquariumLightsTableCreateCompanionBuilder = AquariumLightsCompanion
   required double powerW,
   required String startTime,
   required String endTime,
+  Value<String?> haSwitchEntityId,
   required DateTime updatedAt,
   Value<bool> deleted,
   Value<int> rowid,
@@ -4611,6 +5094,7 @@ typedef $$AquariumLightsTableUpdateCompanionBuilder = AquariumLightsCompanion
   Value<double> powerW,
   Value<String> startTime,
   Value<String> endTime,
+  Value<String?> haSwitchEntityId,
   Value<DateTime> updatedAt,
   Value<bool> deleted,
   Value<int> rowid,
@@ -4659,6 +5143,10 @@ class $$AquariumLightsTableFilterComposer
 
   ColumnFilters<String> get endTime => $composableBuilder(
       column: $table.endTime, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get haSwitchEntityId => $composableBuilder(
+      column: $table.haSwitchEntityId,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
@@ -4711,6 +5199,10 @@ class $$AquariumLightsTableOrderingComposer
   ColumnOrderings<String> get endTime => $composableBuilder(
       column: $table.endTime, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get haSwitchEntityId => $composableBuilder(
+      column: $table.haSwitchEntityId,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 
@@ -4761,6 +5253,9 @@ class $$AquariumLightsTableAnnotationComposer
 
   GeneratedColumn<String> get endTime =>
       $composableBuilder(column: $table.endTime, builder: (column) => column);
+
+  GeneratedColumn<String> get haSwitchEntityId => $composableBuilder(
+      column: $table.haSwitchEntityId, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -4819,6 +5314,7 @@ class $$AquariumLightsTableTableManager extends RootTableManager<
             Value<double> powerW = const Value.absent(),
             Value<String> startTime = const Value.absent(),
             Value<String> endTime = const Value.absent(),
+            Value<String?> haSwitchEntityId = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<bool> deleted = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -4830,6 +5326,7 @@ class $$AquariumLightsTableTableManager extends RootTableManager<
             powerW: powerW,
             startTime: startTime,
             endTime: endTime,
+            haSwitchEntityId: haSwitchEntityId,
             updatedAt: updatedAt,
             deleted: deleted,
             rowid: rowid,
@@ -4841,6 +5338,7 @@ class $$AquariumLightsTableTableManager extends RootTableManager<
             required double powerW,
             required String startTime,
             required String endTime,
+            Value<String?> haSwitchEntityId = const Value.absent(),
             required DateTime updatedAt,
             Value<bool> deleted = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -4852,6 +5350,7 @@ class $$AquariumLightsTableTableManager extends RootTableManager<
             powerW: powerW,
             startTime: startTime,
             endTime: endTime,
+            haSwitchEntityId: haSwitchEntityId,
             updatedAt: updatedAt,
             deleted: deleted,
             rowid: rowid,
@@ -5133,17 +5632,16 @@ class $$TestTypesTableTableManager extends RootTableManager<
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (waterTestsRefs)
-                    await $_getPrefetchedData<TestType, $TestTypesTable,
-                            WaterTest>(
+                    await $_getPrefetchedDataByColumns<TestType,
+                            $TestTypesTable, WaterTest, $WaterTestsTable>(
                         currentTable: table,
                         referencedTable:
                             $$TestTypesTableReferences._waterTestsRefsTable(db),
                         managerFromTypedResult: (p0) =>
                             $$TestTypesTableReferences(db, table, p0)
                                 .waterTestsRefs,
-                        referencedItemsForCurrentItem:
-                            (item, referencedItems) => referencedItems
-                                .where((e) => e.testTypeId == item.id),
+                        currentColumn: 'id',
+                        referencedColumn: 'test_type_id',
                         typedResults: items)
                 ];
               },
@@ -5778,17 +6276,19 @@ class $$FertilizerTypesTableTableManager extends RootTableManager<
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (fertilizerApplicationsRefs)
-                    await $_getPrefetchedData<FertilizerType,
-                            $FertilizerTypesTable, FertilizerApplication>(
+                    await $_getPrefetchedDataByColumns<
+                            FertilizerType,
+                            $FertilizerTypesTable,
+                            FertilizerApplication,
+                            $FertilizerApplicationsTable>(
                         currentTable: table,
                         referencedTable: $$FertilizerTypesTableReferences
                             ._fertilizerApplicationsRefsTable(db),
                         managerFromTypedResult: (p0) =>
                             $$FertilizerTypesTableReferences(db, table, p0)
                                 .fertilizerApplicationsRefs,
-                        referencedItemsForCurrentItem:
-                            (item, referencedItems) => referencedItems
-                                .where((e) => e.fertilizerTypeId == item.id),
+                        currentColumn: 'id',
+                        referencedColumn: 'fertilizer_type_id',
                         typedResults: items)
                 ];
               },

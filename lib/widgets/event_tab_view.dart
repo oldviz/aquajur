@@ -4,21 +4,34 @@ import 'package:intl/intl.dart';
 class EventTabView<T> extends StatefulWidget {
   final List<T> items;
   final DateTime Function(T item) getDate;
+  
+  // Функция для получения метки элемента (для сортировки по алфавиту в режиме "по дням")
+  final String Function(T item) getItemLabel; 
+  
   final Widget Function(BuildContext context, T item) itemBuilder;
   final String emptyMessage;
-  final int pageSize;
   final bool showAll;
   final ValueChanged<bool> onShowAllChanged;
+  
+  // Если true, в режиме "По дням" сортируем по дате (новые сверху), игнорируя getItemLabel.
+  final bool sortByDateInDailyView;
+
+  /// Принудительная дата для навигации. 
+  /// Если задан, виджет переключится на эту дату сразу после создания или обновления.
+  /// Родитель должен сбросить это значение в null после применения, чтобы избежать повторных срабатываний.
+  final DateTime? forcedDate;
 
   const EventTabView({
     super.key,
     required this.items,
     required this.getDate,
+    required this.getItemLabel,
     required this.itemBuilder,
     this.emptyMessage = 'Записей пока нет',
-    this.pageSize = 20,
     required this.showAll,
     required this.onShowAllChanged,
+    this.sortByDateInDailyView = false,
+    this.forcedDate,
   });
 
   @override
@@ -28,21 +41,90 @@ class EventTabView<T> extends StatefulWidget {
 class _EventTabViewState<T> extends State<EventTabView<T>> {
   DateTime? _selectedDate;
   int _pageIndex = 0;
+  
+  static const int _pageSize = 50; 
+  bool _isLoadingMore = false;
 
   bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
   @override
-  void didUpdateWidget(EventTabView<T> oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.showAll != widget.showAll) {
-      _pageIndex = 0;
+  void initState() {
+    super.initState();
+    // Инициализация даты выбора
+    if (widget.forcedDate != null) {
+      _selectedDate = widget.forcedDate;
+    } else {
+      _autoSelectLatestDate();
     }
   }
 
-  List<T> get _sorted {
+  @override
+  void didUpdateWidget(EventTabView<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    
+    // 1. Обработка принудительной смены даты
+    // Сравниваем новую forcedDate со старой. Если они различаются (и новая не null), применяем переход.
+    if (widget.forcedDate != null && widget.forcedDate != oldWidget.forcedDate) {
+       setState(() {
+         _selectedDate = widget.forcedDate;
+         _pageIndex = 0; // Сброс пагинации при смене даты
+       });
+    }
+    
+    // 2. Обработка смены режима Show All
+    if (oldWidget.showAll != widget.showAll) {
+      _pageIndex = 0;
+      setState(() {});
+    }
+    
+    // 3. Если список изменился (добавились записи), а мы не находимся на конкретной дате (null),
+    // то автоматически выбираем самую свежую.
+    // Но если _selectedDate уже установлена пользователем или forcedDate, не трогаем её,
+    // кроме случая, когда выбранной даты больше нет в списке.
+    if (_selectedDate == null) {
+       _autoSelectLatestDate();
+    } else {
+       // Проверяем, существует ли еще выбранная дата в новом списке
+       final dates = _availableDates;
+       if (!dates.any((d) => _sameDay(d, _selectedDate!))) {
+          // Даты нет, переключаемся на самую свежую доступную
+          _autoSelectLatestDate();
+       }
+    }
+  }
+
+  void _autoSelectLatestDate() {
+    if (widget.items.isNotEmpty) {
+      final dates = _availableDates;
+      if (dates.isNotEmpty) {
+        _selectedDate = dates.first; // Самая свежая дата
+      }
+    }
+  }
+
+  // Сортировка элементов
+  List<T> get _sortedItems {
     final list = List<T>.from(widget.items);
-    list.sort((a, b) => widget.getDate(b).compareTo(widget.getDate(a)));
+    
+    if (widget.showAll) {
+      // Режим "Показать всё": всегда по дате (новые сверху)
+      list.sort((a, b) => widget.getDate(b).compareTo(widget.getDate(a)));
+    } else {
+      // Режим "По дням"
+      if (widget.sortByDateInDailyView) {
+        // Сортировка по дате (новые сверху)
+        list.sort((a, b) => widget.getDate(b).compareTo(widget.getDate(a)));
+      } else {
+        // Сортировка по алфавиту метки
+        list.sort((a, b) {
+          final labelA = widget.getItemLabel(a).toLowerCase();
+          final labelB = widget.getItemLabel(b).toLowerCase();
+          return labelA.compareTo(labelB);
+        });
+      }
+    }
+    
     return list;
   }
 
@@ -86,7 +168,7 @@ class _EventTabViewState<T> extends State<EventTabView<T>> {
 
   bool get _canGoOlder {
     if (widget.showAll) {
-      return (_pageIndex + 1) * widget.pageSize < _sorted.length;
+      return (_pageIndex + 1) * _pageSize < _sortedItems.length;
     } else {
       if (_selectedDate == null) return false;
       final dates = _availableDates;
@@ -108,11 +190,16 @@ class _EventTabViewState<T> extends State<EventTabView<T>> {
 
   String get _headerTitle {
     if (widget.showAll) {
-      final total = _sorted.length;
+      final total = _sortedItems.length;
       if (total == 0) return 'Нет записей';
-      final start = _pageIndex * widget.pageSize;
-      final end = (start + widget.pageSize).clamp(0, total);
-      return 'Записи ${start + 1}–$end из $total';
+      
+      final start = _pageIndex * _pageSize + 1;
+      final end = (start + _pageSize - 1).clamp(0, total);
+      
+      if (start == end) {
+        return '$start / $total';
+      }
+      return '$start-$end / $total';
     } else {
       if (_selectedDate == null) return '';
       return DateFormat('dd.MM.yyyy').format(_selectedDate!);
@@ -156,20 +243,23 @@ class _EventTabViewState<T> extends State<EventTabView<T>> {
     if (picked != null) {
       setState(() {
         _selectedDate = DateTime(
-          picked.year, picked.month, picked.day,
-          currentHour, currentMinute,
+          picked.year,
+          picked.month,
+          picked.day,
+          currentHour,
+          currentMinute,
         );
       });
     }
   }
 
-  Widget _buildDaySeparator(DateTime day) => Padding(
+  Widget _buildDaySeparator(DateTime day, Color color) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
         child: Center(
           child: Text(
             DateFormat('dd.MM.yyyy').format(day),
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: color,
               fontWeight: FontWeight.w600,
               fontSize: 17,
             ),
@@ -177,29 +267,62 @@ class _EventTabViewState<T> extends State<EventTabView<T>> {
         ),
       );
 
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (!widget.showAll || _isLoadingMore) return false;
+
+    if (notification.metrics.pixels >= notification.metrics.maxScrollExtent) {
+      if ((_pageIndex + 1) * _pageSize < _sortedItems.length) {
+        setState(() {
+          _isLoadingMore = true;
+          _pageIndex++;
+        });
+        
+        Future.delayed(const Duration(milliseconds: 100), () {
+          if (mounted) {
+            setState(() {
+              _isLoadingMore = false;
+            });
+          }
+        });
+        
+        return true;
+      }
+    }
+    
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final headerTextColor = cs.onSurfaceVariant;
+
     if (widget.items.isEmpty) {
       return Center(
-        child: Text(widget.emptyMessage, style: const TextStyle(color: Colors.white38)),
+        child: Text(
+          widget.emptyMessage,
+          style: TextStyle(color: cs.onSurfaceVariant),
+        ),
       );
     }
 
-    final sorted = _sorted;
+    final sorted = _sortedItems;
     final dates = _availableDates;
 
+    // Безопасность: если вдруг _selectedDate стала null или недопустима (хотя логику выше должны покрыть)
     if (_selectedDate == null || !dates.any((d) => _sameDay(d, _selectedDate!))) {
       _selectedDate = dates.isNotEmpty ? dates.first : null;
     }
 
     List<T> visible;
     if (widget.showAll) {
-      if (_pageIndex * widget.pageSize >= sorted.length && _pageIndex > 0) {
+      final start = _pageIndex * _pageSize;
+      if (start >= sorted.length && _pageIndex > 0) {
         _pageIndex = 0;
+        return build(context); 
       }
-      final s = _pageIndex * widget.pageSize;
-      final e = (s + widget.pageSize).clamp(0, sorted.length);
-      visible = sorted.sublist(s, e);
+      final end = (start + _pageSize).clamp(0, sorted.length);
+      visible = sorted.sublist(start, end);
     } else {
       visible = sorted
           .where((item) => _sameDay(widget.getDate(item), _selectedDate!))
@@ -210,147 +333,159 @@ class _EventTabViewState<T> extends State<EventTabView<T>> {
     if (widget.showAll) {
       final children = <Widget>[];
       DateTime? lastDay;
+      
       for (final item in visible) {
         final d = widget.getDate(item);
         final day = DateTime(d.year, d.month, d.day);
+        
         if (lastDay == null || !_sameDay(day, lastDay)) {
-          children.add(_buildDaySeparator(day));
+          children.add(_buildDaySeparator(day, headerTextColor));
           lastDay = day;
-        } else {
-          children.add(const _DottedDivider());
-        }
+        } 
+        
         children.add(widget.itemBuilder(context, item));
       }
-      listContent = ListView(
-        padding: const EdgeInsets.only(top: 8, bottom: 90),
-        children: children,
+      
+      if (_isLoadingMore) {
+        children.add(const Padding(
+          padding: EdgeInsets.all(8.0),
+          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        ));
+      }
+
+      listContent = NotificationListener<ScrollNotification>(
+        onNotification: _onScrollNotification,
+        child: ListView(
+          padding: const EdgeInsets.only(top: 8, bottom: 90),
+          children: children,
+        ),
       );
     } else {
-      listContent = ListView.separated(
+      listContent = ListView.builder(
         padding: const EdgeInsets.only(top: 8, bottom: 90),
         itemCount: visible.length,
-        separatorBuilder: (_, __) => const _DottedDivider(),
         itemBuilder: (ctx, i) => widget.itemBuilder(ctx, visible[i]),
       );
     }
 
-    Widget headerTitle;
+    Widget centerPart;
+    Widget leftArrow;
+    Widget rightArrow;
+
     if (widget.showAll) {
-      headerTitle = Text(
-        _headerTitle,
-        textAlign: TextAlign.center,
-        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
+      leftArrow = const SizedBox.shrink();
+      rightArrow = const SizedBox.shrink();
+      
+      centerPart = Expanded(
+        child: Text(
+          _headerTitle,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
+            color: cs.onSurfaceVariant,
+          ),
+        ),
       );
     } else {
-      headerTitle = InkWell(
-        onTap: dates.isEmpty ? null : () => _pickDate(context),
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _headerTitle,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 17,
-                  color: Color(0xFF4DD0E1),
-                  decoration: TextDecoration.underline,
-                  decorationColor: Color(0xFF4DD0E1),
+      leftArrow = IconButton(
+        icon: Icon(
+          Icons.chevron_left, 
+          color: _canGoOlder ? cs.onSurfaceVariant : cs.outline.withValues(alpha: 0.3),
+        ),
+        onPressed: _canGoOlder ? _goOlder : null,
+        tooltip: 'Назад',
+      );
+      
+      rightArrow = IconButton(
+        icon: Icon(
+          Icons.chevron_right, 
+          color: _canGoNewer ? cs.onSurfaceVariant : cs.outline.withValues(alpha: 0.3),
+        ),
+        onPressed: _canGoNewer ? _goNewer : null,
+        tooltip: 'Вперёд',
+      );
+
+      centerPart = Expanded(
+        child: InkWell(
+          onTap: dates.isEmpty ? null : () => _pickDate(context),
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _headerTitle,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 17,
+                    color: cs.primary,
+                    decoration: TextDecoration.underline,
+                    decorationColor: cs.primary,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(
-                Icons.calendar_today,
-                size: 14,
-                color: Color(0xFF4DD0E1),
-              ),
-            ],
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.calendar_today,
+                  size: 14,
+                  color: cs.primary,
+                ),
+              ],
+            ),
           ),
         ),
       );
     }
 
+    Widget navigationHeader = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: Row(
+        children: [
+          leftArrow,
+          centerPart,
+          rightArrow,
+          
+          const SizedBox(width: 4),
+          SizedBox(
+            width: 135,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Показать всё',
+                    style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                  ),
+                ),
+                Switch(
+                  value: widget.showAll,
+                  onChanged: widget.onShowAllChanged,
+                  activeThumbColor: cs.primary,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          child: Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.chevron_left),
-                onPressed: _canGoOlder ? _goOlder : null,
-                tooltip: 'Назад',
-              ),
-              Expanded(child: headerTitle),
-              IconButton(
-                icon: const Icon(Icons.chevron_right),
-                onPressed: _canGoNewer ? _goNewer : null,
-                tooltip: 'Вперёд',
-              ),
-              const SizedBox(width: 4),
-              SizedBox(
-                width: 135,
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Text('Показать всё',
-                          style: TextStyle(fontSize: 11, color: Colors.white54)),
-                    ),
-                    Switch(
-                      value: widget.showAll,
-                      onChanged: widget.onShowAllChanged,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const _DottedDivider(),
+        navigationHeader,
         Expanded(
           child: visible.isEmpty
-              ? const Center(
-                  child: Text('Нет записей', style: TextStyle(color: Colors.white38)))
+              ? Center(
+                  child: Text(
+                    'Нет записей',
+                    style: TextStyle(color: cs.onSurfaceVariant),
+                  ),
+                )
               : listContent,
         ),
       ],
-    );
-  }
-}
-
-class _DottedDivider extends StatelessWidget {
-  const _DottedDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 9,
-      child: Center(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            const dotSize = 2.0;
-            const gap = 7.0;
-            final count = constraints.maxWidth ~/ (dotSize + gap);
-            return Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: List.generate(
-                count,
-                (_) => Container(
-                  width: dotSize,
-                  height: dotSize,
-                  decoration: const BoxDecoration(
-                    color: Color(0x1FFFFFFF),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
     );
   }
 }

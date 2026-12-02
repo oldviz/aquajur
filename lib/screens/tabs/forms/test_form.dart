@@ -1,11 +1,19 @@
+// lib/screens/tabs/forms/test_form.dart
 import 'package:flutter/material.dart';
-
+import 'package:provider/provider.dart';
 import '../../../database/app_database.dart';
-import '../../../database/tables.dart';
+import '../../../services/test_visibility_service.dart';
+import '../../../services/uhe_engine.dart';
 import '../../../widgets/form_helpers.dart';
 import '../../../widgets/type_label.dart';
 import '../../../widgets/type_picker.dart';
 import '../../../widgets/wizard_form_sheet.dart';
+import '../../test_manager_screen.dart';
+import '../../uhe_timer_screen.dart';
+import '../../gh_titration_screen.dart';
+import '../../kh_titration_screen.dart';
+import '../../ca_titration_screen.dart';
+import '../../mg_titration_screen.dart';
 
 class TestForm extends StatefulWidget {
   final AppDatabase db;
@@ -27,35 +35,27 @@ class TestForm extends StatefulWidget {
   State<TestForm> createState() => _TestFormState();
 }
 
-enum _TestStep {
-  type,
-  details,
-}
+enum _TestStep { type, details }
 
 class _TestFormState extends State<TestForm> {
   late _TestStep _step;
-
   late String? _typeId;
   String? _typeName;
 
   late final TextEditingController _value = TextEditingController(
     text: widget.existing?.value ?? '',
   );
-
   final FocusNode _valueFocus = FocusNode();
-
   late DateTime _date;
 
   @override
   void initState() {
     super.initState();
-
     _date = widget.existing?.testDate ?? DateTime.now();
     _typeId = widget.existing?.testTypeId ?? widget.presetTypeId;
 
     final isCreateWithoutPreset =
         widget.existing == null && widget.presetTypeId == null;
-
     _step = isCreateWithoutPreset ? _TestStep.type : _TestStep.details;
 
     if (_step == _TestStep.details) {
@@ -86,7 +86,6 @@ class _TestFormState extends State<TestForm> {
   void _goToTypeStep() {
     widget.wizard.expectKeyboard(false);
     FocusManager.instance.primaryFocus?.unfocus();
-
     setState(() {
       _step = _TestStep.type;
     });
@@ -98,36 +97,28 @@ class _TestFormState extends State<TestForm> {
       _typeName = name;
       _step = _TestStep.details;
     });
-
     _enterDetails();
   }
 
   Future<void> _resolveTypeName() async {
     final typeId = _typeId;
-
     if (typeId == null) {
       _goToTypeStep();
       return;
     }
-
     final types = await widget.db.watchTestTypes().first;
-
     String? name;
-
     for (final type in types) {
       if (type.id == typeId) {
         name = type.name;
         break;
       }
     }
-
     if (!mounted) return;
-
     if (name == null) {
       _goToTypeStep();
       return;
     }
-
     setState(() {
       _typeName = name;
     });
@@ -139,20 +130,104 @@ class _TestFormState extends State<TestForm> {
       title: 'Новый тип теста',
       hint: 'Формат: NH: Аммиак / Аммоний',
     );
-
     if (name == null) return;
-
     final id = await widget.db.addTestType(name);
-
     if (id.isEmpty) return;
-
+    if (mounted) {
+      context.read<TestVisibilityService>().setVisible(id, true);
+    }
     _selectType(id, name);
+  }
+
+  void _openTestManager() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => TestManagerScreen(db: widget.db)),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Future<double?> _pushScreen(Widget screen) {
+    return Navigator.push<double>(
+      context,
+      MaterialPageRoute(builder: (_) => screen),
+    );
+  }
+
+  void _applyResult(double? value, int decimals) {
+    if (value == null || !mounted) return;
+    setState(() {
+      _value.text = value.toStringAsFixed(decimals);
+    });
+  }
+
+  Future<void> _launchUheTest() async {
+    final typeName = _typeName;
+    if (typeName == null) return;
+
+    final key = UheEngine.resolveKey(typeName);
+    if (key == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Для теста "$typeName" нет калькулятора')),
+      );
+      return;
+    }
+
+    // === ТИТРОВАНИЕ ===
+    switch (key) {
+      case 'GH':
+        _applyResult(
+          await _pushScreen(GhTitrationScreen(
+            testName: typeName,
+            onResultSelected: (_) {},
+          )),
+          1,
+        );
+        return;
+
+      case 'KH':
+        _applyResult(
+          await _pushScreen(KhTitrationScreen(
+            testName: typeName,
+            onResultSelected: (_) {},
+          )),
+          1,
+        );
+        return;
+
+      case 'CA':
+        _applyResult(
+          await _pushScreen(CaTitrationScreen(testName: typeName)),
+          0,
+        );
+        return;
+
+      case 'MG':
+        _applyResult(
+          await _pushScreen(MgTitrationScreen(
+            db: widget.db,
+            aquariumId: widget.aquariumId,
+            testName: typeName,
+          )),
+          0,
+        );
+        return;
+    }
+
+    // === ЦВЕТОВЫЕ ТЕСТЫ И МУТНОСТЬ (калий) ===
+    _applyResult(
+      await _pushScreen(UheTimerScreen(
+        testName: typeName,
+        testKey: key,
+        onComplete: (double val) => _applyResult(val, 2),
+      )),
+      2,
+    );
   }
 
   Future<void> _save() async {
     final typeId = _typeId;
     final value = _value.text.trim();
-
     if (typeId == null || value.isEmpty) return;
 
     await widget.db.saveTest(
@@ -163,29 +238,37 @@ class _TestFormState extends State<TestForm> {
       _date,
     );
 
-    if (mounted) Navigator.pop(context);
+    if (mounted) {
+      Navigator.pop(context, _date);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final visibility = context.watch<TestVisibilityService>();
+
     if (_step == _TestStep.type) {
       return StreamBuilder<List<TestType>>(
         stream: widget.db.watchTestTypes(),
         builder: (_, snapshot) {
-          final types = snapshot.data ?? [];
+          final allTypes = snapshot.data ?? [];
+          final filteredTypes = allTypes.where((t) {
+            return visibility.isVisible(t.id) || t.id == _typeId;
+          }).toList();
 
           final isLoading =
               snapshot.connectionState == ConnectionState.waiting &&
-                  types.isEmpty;
+                  allTypes.isEmpty;
 
           return WizardTypeStep(
             title: 'Выберите тип теста',
             loading: isLoading,
-            emptyMessage: 'Типов тестов пока нет',
+            emptyMessage: 'Нет доступных тестов',
             allowCreateNew: true,
             onCreateNew: _addType,
+            onOpenManager: _openTestManager,
             options: [
-              for (final type in types)
+              for (final type in filteredTypes)
                 WizardTypeOption(
                   id: type.id,
                   label: type.name,
@@ -200,6 +283,7 @@ class _TestFormState extends State<TestForm> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: FormBody(
         children: [
           Row(
@@ -207,6 +291,14 @@ class _TestFormState extends State<TestForm> {
               Expanded(
                 child: TypeDropdownItem(
                   label: _typeName ?? 'Загрузка…',
+                ),
+              ),
+              IconButton(
+                onPressed: _launchUheTest,
+                tooltip: 'Калькулятор теста',
+                icon: Icon(
+                  Icons.science_outlined,
+                  color: colorScheme.secondary,
                 ),
               ),
               IconButton(
@@ -231,6 +323,7 @@ class _TestFormState extends State<TestForm> {
             controller: _value,
             focusNode: _valueFocus,
             label: 'Результат',
+            decimal: true,
           ),
           FormDateTimeField(
             label: 'Дата',

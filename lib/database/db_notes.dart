@@ -2,11 +2,11 @@ part of 'app_database.dart';
 
 extension NotesRepo on AppDatabase {
   Future<void> softDeleteNote(String id) =>
-      (update(this.notes)..where((t) => t.id.equals(id)))
+      (update(notes)..where((t) => t.id.equals(id)))
           .write(NotesCompanion(
-    deleted: const Value(true),
-    updatedAt: Value(DateTime.now()),
-  ));
+        deleted: const Value(true),
+        updatedAt: Value(DateTime.now()),
+      ));
 
   Stream<List<Note>> watchNotes(String aquariumId) => (select(notes)
         ..where((t) => t.aquariumId.equals(aquariumId) & t.deleted.equals(false))

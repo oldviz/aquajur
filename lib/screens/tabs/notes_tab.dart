@@ -1,30 +1,31 @@
+// lib/screens/tabs/notes_tab.dart
 import 'package:flutter/material.dart';
-
 import '../../database/app_database.dart';
-import '../../database/tables.dart';
 import '../../widgets/compact_event_tile.dart';
 import '../../widgets/event_tab_view.dart';
 import '../../widgets/wizard_form_sheet.dart';
 import 'forms/note_form.dart';
 
-Future<void> showNoteForm(
+/// Функция открытия формы заметки, возвращающая дату
+Future<DateTime?> showNoteForm(
   BuildContext ctx,
   AppDatabase db,
   String aquariumId, {
   Note? existing,
 }) async {
-  await showWizardFormSheet(
+  final result = await showWizardFormSheet<DateTime?>(
     ctx,
     (context, wizard) => NoteForm(
       db: db,
       aquariumId: aquariumId,
       existing: existing,
-      wizard: wizard, // Передаем контроллер волшебника
+      wizard: wizard,
     ),
   );
+  return result;
 }
 
-class NotesTab extends StatelessWidget {
+class NotesTab extends StatefulWidget {
   final AppDatabase db;
   final String aquariumId;
   final bool showAll;
@@ -39,28 +40,55 @@ class NotesTab extends StatelessWidget {
   });
 
   @override
+  State<NotesTab> createState() => NotesTabState();
+}
+
+class NotesTabState extends State<NotesTab> {
+  DateTime? _forcedDate;
+
+  // Метод для внешнего управления датой
+  void navigateToDate(DateTime date) {
+    setState(() {
+      _forcedDate = date;
+    });
+  }
+
+  Future<void> _handleOpenForm({Note? existing}) async {
+    final newDate = await showNoteForm(
+      context,
+      widget.db,
+      widget.aquariumId,
+      existing: existing,
+    );
+    if (newDate != null && mounted) {
+      setState(() {
+        _forcedDate = newDate;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Note>>(
-      stream: db.watchNotes(aquariumId),
+      stream: widget.db.watchNotes(widget.aquariumId),
       builder: (_, snapshot) {
         final items = snapshot.data ?? [];
-
         return EventTabView<Note>(
           items: items,
           emptyMessage: 'Заметок пока нет',
-          showAll: showAll,
-          onShowAllChanged: onShowAllChanged,
+          showAll: widget.showAll,
+          onShowAllChanged: widget.onShowAllChanged,
           getDate: (item) => item.noteDate,
+          getItemLabel: (item) => '',
+          sortByDateInDailyView: true,
+          forcedDate: _forcedDate,
           itemBuilder: (ctx, item) {
             return CompactEventTile(
               title: item.content,
-              onEdit: () => showNoteForm(
-                ctx,
-                db,
-                aquariumId,
-                existing: item,
-              ),
-              onDelete: () => db.softDeleteNote(item.id),
+              // Заметка показывается целиком, в несколько строк.
+              titleMaxLines: null,
+              onEdit: () => _handleOpenForm(existing: item),
+              onDelete: () => widget.db.softDeleteNote(item.id),
             );
           },
         );
