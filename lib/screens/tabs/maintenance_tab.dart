@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/app_colors.dart';
 import '../../core/catalog.dart';
 import '../../database/app_database.dart';
 import '../../widgets/compact_event_tile.dart';

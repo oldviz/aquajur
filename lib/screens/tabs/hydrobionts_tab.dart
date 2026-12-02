@@ -1,6 +1,7 @@
 // lib/screens/tabs/hydrobionts_tab.dart
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/app_colors.dart';
 import '../../core/catalog.dart';
 import '../../database/app_database.dart';
 import '../../services/hydrobiont_filter_service.dart';
