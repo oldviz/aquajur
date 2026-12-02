@@ -1,6 +1,6 @@
 // lib/services/uhe_engine.dart
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'uhe_instructions.dart';
 
 class UheTestConfig {

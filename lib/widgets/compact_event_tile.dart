@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Вспомогательный виджет для отображения кода типа (pH, NO2) в левой колонке
 class EventCodeLabel extends StatelessWidget {

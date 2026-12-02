@@ -1,7 +1,7 @@
 // lib/screens/tabs/hydrobionts_tab.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import '../../core/app_colors.dart';
+import '../../core/app_theme.dart';
 import '../../core/catalog.dart';
 import '../../database/app_database.dart';
 import '../../services/hydrobiont_filter_service.dart';
@@ -244,7 +244,10 @@ class HydrobiontsTabState extends State<HydrobiontsTab> {
             forcedDate: _forcedDate,
             itemBuilder: (c, item) {
               final added = item.action == 'added';
-              final color = added ? AppColors.positive : AppColors.negative;
+              final dark = Theme.of(c).brightness == Brightness.dark;
+              final color = added
+                  ? (dark ? AppColors.positiveDark : AppColors.positiveLight)
+                  : (dark ? AppColors.negativeDark : AppColors.negativeLight);
               return CompactEventTile(
                 leading: HydrobiontGlyph(
                   type: item.hydrobiontType,
@@ -726,6 +729,11 @@ class _SpeciesSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final color = hydrobiontTypeColor(type, cs);
+    final dark = cs.brightness == Brightness.dark;
+    final positive =
+        dark ? AppColors.positiveDark : AppColors.positiveLight;
+    final negative =
+        dark ? AppColors.negativeDark : AppColors.negativeLight;
     final key = _speciesKey(type, species);
 
     return StreamBuilder<List<Hydrobiont>>(
@@ -838,9 +846,9 @@ class _SpeciesSheet extends StatelessWidget {
                     icon: const Icon(Icons.remove, size: 18),
                     label: const Text('Убрать'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.negative,
+                      foregroundColor: negative,
                       side: BorderSide(
-                          color: AppColors.negative.withValues(alpha: 0.6)),
+                          color: negative.withValues(alpha: 0.6)),
                     ),
                   ),
                 ),
@@ -878,9 +886,7 @@ class _SpeciesSheet extends StatelessWidget {
                         ? Icons.add_circle_outline
                         : Icons.remove_circle_outline,
                     size: 22,
-                    color: h.action == 'added'
-                        ? AppColors.positive
-                        : AppColors.negative,
+                    color: h.action == 'added' ? positive : negative,
                   ),
                   title: _fmt(h.actionDate),
                   value:
@@ -888,9 +894,7 @@ class _SpeciesSheet extends StatelessWidget {
                   valueStyle: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: h.action == 'added'
-                        ? AppColors.positive
-                        : AppColors.negative,
+                    color: h.action == 'added' ? positive : negative,
                   ),
                   onEdit: () => _openForm(context, existing: h),
                   onDelete: () => _delete(context, h),

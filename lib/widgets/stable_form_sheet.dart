@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Показывает нижнюю шторку формы так, чтобы она не прыгала
 /// при открытии/закрытии клавиатуры.

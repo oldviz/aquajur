@@ -1,5 +1,5 @@
 // lib/screens/ha_global_settings_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../database/app_database.dart';
 import '../services/ui_refresh_signal.dart';
 

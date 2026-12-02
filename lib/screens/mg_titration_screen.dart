@@ -1,5 +1,5 @@
 // lib/screens/mg_titration_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../database/app_database.dart';
 import '../services/uhe_engine.dart';
 import '../services/uhe_instructions.dart';

@@ -1,7 +1,7 @@
 // lib/screens/ha_temperature_chart_screen.dart
 import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../database/app_database.dart';
 import '../services/ha_service.dart';
 

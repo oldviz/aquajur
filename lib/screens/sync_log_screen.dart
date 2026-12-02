@@ -1,5 +1,5 @@
 // lib/screens/sync_log_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../services/sync_log_service.dart';
 
 class SyncLogScreen extends StatefulWidget {

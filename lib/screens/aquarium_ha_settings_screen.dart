@@ -1,5 +1,5 @@
 // lib/screens/aquarium_ha_settings_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../database/app_database.dart';
 
 /// Экран настроек Home Assistant для конкретного аквариума:

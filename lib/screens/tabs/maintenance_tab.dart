@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import '../../core/app_colors.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../core/catalog.dart';
 import '../../database/app_database.dart';
 import '../../widgets/compact_event_tile.dart';
@@ -83,7 +82,7 @@ class MaintenanceTabState extends State<MaintenanceTab> { // <--- ПУБЛИЧН
             return CompactEventTile(
               leading: Icon(
                 Catalog.maintenanceIcon(item.maintenanceType),
-                color: AppColors.accent,
+                color: Theme.of(ctx).colorScheme.primary,
               ),
               title: item.maintenanceType,
               value: showAmount ? '${item.volumeOrAmount} л' : '',

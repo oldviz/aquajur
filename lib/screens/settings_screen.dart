@@ -1,6 +1,6 @@
 // lib/screens/settings_screen.dart
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
@@ -153,7 +153,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sectionHeader(cs, Icons.palette_outlined, 'Внешний вид'),
               const SizedBox(height: 10),
               DropdownButtonFormField<AppThemeMode>(
-                value: _themeService.mode,
+                initialValue: _themeService.mode,
                 decoration: const InputDecoration(
                   labelText: 'Тема оформления',
                   border: OutlineInputBorder(),

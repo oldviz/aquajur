@@ -1,5 +1,5 @@
 // lib/screens/tabs/notes_tab.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../database/app_database.dart';
 import '../../widgets/compact_event_tile.dart';
 import '../../widgets/event_tab_view.dart';
