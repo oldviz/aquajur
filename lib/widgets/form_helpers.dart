@@ -248,37 +248,6 @@ class _NumberFormFieldState extends State<NumberFormField> {
   }
 }
 
-class FormDropdownField<T> extends StatelessWidget {
-  final T? value;
-  final String label;
-  final String? hintText;
-  final List<DropdownMenuItem<T>> items;
-  final ValueChanged<T?>? onChanged;
-
-  const FormDropdownField({
-    super.key,
-    required this.value,
-    required this.label,
-    required this.items,
-    this.hintText,
-    this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return DropdownButtonFormField<T>(
-      value: value,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hintText,
-        border: const OutlineInputBorder(),
-      ),
-      items: items,
-      onChanged: onChanged,
-    );
-  }
-}
-
 class FormDateTimeField extends StatelessWidget {
   final String label;
   final DateTime value;
@@ -297,32 +266,6 @@ class FormDateTimeField extends StatelessWidget {
       label: label,
       value: value,
       onChanged: onChanged,
-    );
-  }
-}
-
-class FormSubmitButton extends StatelessWidget {
-  final Future<void> Function()? onPressed;
-  final String label;
-
-  const FormSubmitButton({
-    super.key,
-    required this.onPressed,
-    this.label = 'Сохранить',
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FilledButton(
-      onPressed: onPressed == null
-          ? null
-          : () {
-              onPressed!();
-            },
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Text(label),
-      ),
     );
   }
 }

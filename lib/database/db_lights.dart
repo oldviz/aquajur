@@ -8,13 +8,6 @@ extension LightsRepo on AppDatabase {
     updatedAt: Value(DateTime.now()),
   ));
 
-  Stream<List<AquariumLight>> watchLights(String aquariumId) =>
-      (select(aquariumLights)
-            ..where((t) =>
-                t.aquariumId.equals(aquariumId) & t.deleted.equals(false))
-            ..orderBy([(t) => OrderingTerm.asc(t.startTime)]))
-          .watch();
-
   Future<List<AquariumLight>> lightsOf(String aquariumId) =>
       (select(aquariumLights)
             ..where((t) =>
