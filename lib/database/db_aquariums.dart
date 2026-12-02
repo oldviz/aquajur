@@ -6,70 +6,79 @@ extension AquariumsRepo on AppDatabase {
     return (select(aquariums)..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
-  Stream<List<AquariumTileData>> watchTiles() {
-    final q = select(aquariums)
-      ..where((t) => t.deleted.equals(false))
-      ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]);
+  /// Последняя активность считается одним SQL-запросом (MAX по пяти
+  /// таблицам), а не вычиткой всех строк в Dart.
+  Selectable<QueryRow> _tilesQuery() {
+    final activity = [
+      (
+        table: waterTests.actualTableName,
+        aquariumId: waterTests.aquariumId.name,
+        updatedAt: waterTests.updatedAt.name,
+        deleted: waterTests.deleted.name,
+      ),
+      (
+        table: maintenanceRecords.actualTableName,
+        aquariumId: maintenanceRecords.aquariumId.name,
+        updatedAt: maintenanceRecords.updatedAt.name,
+        deleted: maintenanceRecords.deleted.name,
+      ),
+      (
+        table: fertilizerApplications.actualTableName,
+        aquariumId: fertilizerApplications.aquariumId.name,
+        updatedAt: fertilizerApplications.updatedAt.name,
+        deleted: fertilizerApplications.deleted.name,
+      ),
+      (
+        table: hydrobionts.actualTableName,
+        aquariumId: hydrobionts.aquariumId.name,
+        updatedAt: hydrobionts.updatedAt.name,
+        deleted: hydrobionts.deleted.name,
+      ),
+      (
+        table: notes.actualTableName,
+        aquariumId: notes.aquariumId.name,
+        updatedAt: notes.updatedAt.name,
+        deleted: notes.deleted.name,
+      ),
+    ];
+    final union = activity
+        .map((t) => 'SELECT "${t.updatedAt}" AS m '
+            'FROM "${t.table}" '
+            'WHERE "${t.aquariumId}" = a."${aquariums.id.name}" '
+            'AND "${t.deleted}" = 0')
+        .join(' UNION ALL ');
 
-    return q.watch().asyncMap((rows) async {
-      final result = <AquariumTileData>[];
-      for (final a in rows) {
-        final last = await lastActivity(a.id);
-        result.add(AquariumTileData(a, last));
-      }
-      return result;
-    });
+    // readsFrom: стрим должен обновляться и при изменении записей,
+    // а не только самих аквариумов.
+    return customSelect(
+      'SELECT a.*, (SELECT MAX(m) FROM ($union)) AS last_activity '
+      'FROM "${aquariums.actualTableName}" a '
+      'WHERE a."${aquariums.deleted.name}" = 0 '
+      'ORDER BY a."${aquariums.createdAt.name}" DESC',
+      readsFrom: {
+        aquariums,
+        waterTests,
+        maintenanceRecords,
+        fertilizerApplications,
+        hydrobionts,
+        notes,
+      },
+    );
   }
 
-  Future<DateTime?> lastActivity(String aquariumId) async {
-    DateTime? best;
+  List<AquariumTileData> _mapTiles(List<QueryRow> rows) => [
+        for (final r in rows)
+          AquariumTileData(
+            aquariums.map(r.data),
+            r.readNullable<DateTime>('last_activity'),
+          ),
+      ];
 
-    void consider(DateTime? d) {
-      if (d != null && (best == null || d.isAfter(best!))) best = d;
-    }
+  Stream<List<AquariumTileData>> watchTiles() =>
+      _tilesQuery().watch().map(_mapTiles);
 
-    final tests = await (select(waterTests)
-          ..where((t) =>
-              t.aquariumId.equals(aquariumId) & t.deleted.equals(false)))
-        .get();
-    for (final t in tests) {
-      consider(t.updatedAt);
-    }
-
-    final maint = await (select(maintenanceRecords)
-          ..where((t) =>
-              t.aquariumId.equals(aquariumId) & t.deleted.equals(false)))
-        .get();
-    for (final m in maint) {
-      consider(m.updatedAt);
-    }
-
-    final fert = await (select(fertilizerApplications)
-          ..where((t) =>
-              t.aquariumId.equals(aquariumId) & t.deleted.equals(false)))
-        .get();
-    for (final f in fert) {
-      consider(f.updatedAt);
-    }
-
-    final hydro = await (select(hydrobionts)
-          ..where((t) =>
-              t.aquariumId.equals(aquariumId) & t.deleted.equals(false)))
-        .get();
-    for (final h in hydro) {
-      consider(h.updatedAt);
-    }
-
-    final notesList = await (select(notes)
-          ..where((t) =>
-              t.aquariumId.equals(aquariumId) & t.deleted.equals(false)))
-        .get();
-    for (final n in notesList) {
-      consider(n.updatedAt);
-    }
-
-    return best;
-  }
+  Future<List<AquariumTileData>> tilesOnce() =>
+      _tilesQuery().get().then(_mapTiles);
 
   Future<String> createAquarium({
     required String name,

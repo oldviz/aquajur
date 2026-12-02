@@ -61,6 +61,24 @@ extension DbMigrations on AppDatabase {
     required String childTable,
     required String childFK,
   }) async {
+    // UPDATE-ы выполняем, только если есть что исправлять: даже пустой
+    // UPDATE уведомляет drift и провоцирует холостой push автосинка.
+    final dupTypes = await customSelect(
+      'SELECT 1 FROM "$typeTable" WHERE "$typeDeleted" = 0 '
+      'GROUP BY "$typeName" HAVING COUNT(*) > 1 LIMIT 1',
+    ).get();
+    final mislinked = await customSelect(
+      'SELECT 1 FROM "$childTable" c '
+      'WHERE c."$childFK" IN (SELECT "$typeId" FROM "$typeTable") '
+      'AND c."$childFK" <> ('
+      'SELECT t2."$typeId" FROM "$typeTable" t2 '
+      'WHERE t2."$typeName" = ('
+      'SELECT t1."$typeName" FROM "$typeTable" t1 '
+      'WHERE t1."$typeId" = c."$childFK") '
+      'ORDER BY t2."$typeDeleted" ASC, t2."$typeId" ASC LIMIT 1) LIMIT 1',
+    ).get();
+    if (dupTypes.isEmpty && mislinked.isEmpty) return;
+
     // 1. Переводим записи на "канонический" тип с тем же названием.
     await customStatement('''
       UPDATE "$childTable"

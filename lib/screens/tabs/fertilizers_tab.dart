@@ -44,6 +44,21 @@ class FertilizersTab extends StatefulWidget {
 // ПУБЛИЧНЫЙ КЛАСС STATE
 class FertilizersTabState extends State<FertilizersTab> {
   DateTime? _forcedDate;
+  late Stream<List<FertilizerApplicationWithTypeName>> _itemsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _itemsStream = widget.db.watchFertilizers(widget.aquariumId);
+  }
+
+  @override
+  void didUpdateWidget(covariant FertilizersTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.aquariumId != widget.aquariumId) {
+      _itemsStream = widget.db.watchFertilizers(widget.aquariumId);
+    }
+  }
 
   // МЕТОД ДЛЯ ВЫЗОВА ИЗ РОДИТЕЛЯ
   void navigateToDate(DateTime date) {
@@ -70,7 +85,7 @@ class FertilizersTabState extends State<FertilizersTab> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<FertilizerApplicationWithTypeName>>(
-      stream: widget.db.watchFertilizers(widget.aquariumId),
+      stream: _itemsStream,
       builder: (_, snapshot) {
         final items = snapshot.data ?? [];
 

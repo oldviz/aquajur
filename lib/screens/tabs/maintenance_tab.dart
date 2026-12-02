@@ -39,6 +39,21 @@ class MaintenanceTab extends StatefulWidget {
 
 class MaintenanceTabState extends State<MaintenanceTab> { // <--- ПУБЛИЧНЫЙ КЛАСС
   DateTime? _forcedDate;
+  late Stream<List<MaintenanceRecord>> _itemsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _itemsStream = widget.db.watchMaintenance(widget.aquariumId);
+  }
+
+  @override
+  void didUpdateWidget(covariant MaintenanceTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.aquariumId != widget.aquariumId) {
+      _itemsStream = widget.db.watchMaintenance(widget.aquariumId);
+    }
+  }
 
   // Метод для внешнего управления датой
   void navigateToDate(DateTime date) {
@@ -65,7 +80,7 @@ class MaintenanceTabState extends State<MaintenanceTab> { // <--- ПУБЛИЧН
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<MaintenanceRecord>>(
-      stream: widget.db.watchMaintenance(widget.aquariumId),
+      stream: _itemsStream,
       builder: (_, snapshot) {
         final items = snapshot.data ?? [];
 

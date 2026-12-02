@@ -45,6 +45,21 @@ class NotesTab extends StatefulWidget {
 
 class NotesTabState extends State<NotesTab> {
   DateTime? _forcedDate;
+  late Stream<List<Note>> _itemsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _itemsStream = widget.db.watchNotes(widget.aquariumId);
+  }
+
+  @override
+  void didUpdateWidget(covariant NotesTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.aquariumId != widget.aquariumId) {
+      _itemsStream = widget.db.watchNotes(widget.aquariumId);
+    }
+  }
 
   // Метод для внешнего управления датой
   void navigateToDate(DateTime date) {
@@ -70,7 +85,7 @@ class NotesTabState extends State<NotesTab> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Note>>(
-      stream: widget.db.watchNotes(widget.aquariumId),
+      stream: _itemsStream,
       builder: (_, snapshot) {
         final items = snapshot.data ?? [];
         return EventTabView<Note>(

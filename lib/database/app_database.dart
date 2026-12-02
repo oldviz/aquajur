@@ -33,7 +33,7 @@ part 'db_notes.dart';
   ],
 )
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(openConnection());
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? openConnection());
 
   /// 12 — базовая схема.
   /// 13 — колонка ha_switch_entity_id у светильников.

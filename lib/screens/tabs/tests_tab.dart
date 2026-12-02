@@ -59,6 +59,22 @@ class TestsTabState extends State<TestsTab> {
   String? _filterTypeId;
   String? _filterTypeName;
 
+  late Stream<List<WaterTestWithTypeName>> _testsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _testsStream = widget.db.watchTests(widget.aquariumId);
+  }
+
+  @override
+  void didUpdateWidget(covariant TestsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.aquariumId != widget.aquariumId) {
+      _testsStream = widget.db.watchTests(widget.aquariumId);
+    }
+  }
+
   void navigateToDate(DateTime date) {
     setState(() {
       _forcedDate = date;
@@ -224,7 +240,7 @@ class TestsTabState extends State<TestsTab> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<WaterTestWithTypeName>>(
-      stream: widget.db.watchTests(widget.aquariumId),
+      stream: _testsStream,
       builder: (_, snapshot) {
         final allHistoryItems = snapshot.data ?? [];
 

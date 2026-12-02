@@ -116,6 +116,21 @@ class HydrobiontsTab extends StatefulWidget {
 
 class HydrobiontsTabState extends State<HydrobiontsTab> {
   DateTime? _forcedDate;
+  late Stream<List<Hydrobiont>> _itemsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _itemsStream = widget.db.watchHydrobionts(widget.aquariumId);
+  }
+
+  @override
+  void didUpdateWidget(covariant HydrobiontsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.aquariumId != widget.aquariumId) {
+      _itemsStream = widget.db.watchHydrobionts(widget.aquariumId);
+    }
+  }
 
   /// Метод для внешнего управления датой (используется в режиме журнала).
   void navigateToDate(DateTime date) {
@@ -228,7 +243,7 @@ class HydrobiontsTabState extends State<HydrobiontsTab> {
     final filter = context.watch<HydrobiontFilterService>();
 
     return StreamBuilder<List<Hydrobiont>>(
-      stream: widget.db.watchHydrobionts(widget.aquariumId),
+      stream: _itemsStream,
       builder: (ctx, snapshot) {
         final items = snapshot.data ?? [];
 
@@ -664,7 +679,7 @@ class _PopulationTile extends StatelessWidget {
 }
 
 /// Карточка вида: текущее количество, быстрые действия и вся история записей.
-class _SpeciesSheet extends StatelessWidget {
+class _SpeciesSheet extends StatefulWidget {
   final AppDatabase db;
   final String aquariumId;
   final String type;
@@ -676,6 +691,24 @@ class _SpeciesSheet extends StatelessWidget {
     required this.type,
     required this.species,
   });
+
+  @override
+  State<_SpeciesSheet> createState() => _SpeciesSheetState();
+}
+
+class _SpeciesSheetState extends State<_SpeciesSheet> {
+  AppDatabase get db => widget.db;
+  String get aquariumId => widget.aquariumId;
+  String get type => widget.type;
+  String get species => widget.species;
+
+  late final Stream<List<Hydrobiont>> _recordsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _recordsStream = db.watchHydrobionts(aquariumId);
+  }
 
   String _fmt(DateTime d) {
     String p(int n) => n.toString().padLeft(2, '0');
@@ -737,7 +770,7 @@ class _SpeciesSheet extends StatelessWidget {
     final key = _speciesKey(type, species);
 
     return StreamBuilder<List<Hydrobiont>>(
-      stream: db.watchHydrobionts(aquariumId),
+      stream: _recordsStream,
       builder: (ctx, snapshot) {
         final records = (snapshot.data ?? [])
             .where((h) => _speciesKey(h.hydrobiontType, h.species) == key)

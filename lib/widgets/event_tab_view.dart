@@ -41,6 +41,11 @@ class EventTabView<T> extends StatefulWidget {
 class _EventTabViewState<T> extends State<EventTabView<T>> {
   DateTime? _selectedDate;
   int _pageIndex = 0;
+
+  // Кэш сортировки и дат: пересчитываем только при изменении данных,
+  // иначе каждый скролл и rebuild сортируют весь список заново.
+  late List<T> _sorted;
+  late List<DateTime> _dates;
   
   static const int _pageSize = 50; 
   bool _isLoadingMore = false;
@@ -51,6 +56,7 @@ class _EventTabViewState<T> extends State<EventTabView<T>> {
   @override
   void initState() {
     super.initState();
+    _recompute();
     // Инициализация даты выбора
     if (widget.forcedDate != null) {
       _selectedDate = widget.forcedDate;
@@ -62,7 +68,13 @@ class _EventTabViewState<T> extends State<EventTabView<T>> {
   @override
   void didUpdateWidget(EventTabView<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    
+
+    if (!identical(oldWidget.items, widget.items) ||
+        oldWidget.showAll != widget.showAll ||
+        oldWidget.sortByDateInDailyView != widget.sortByDateInDailyView) {
+      _recompute();
+    }
+
     // 1. Обработка принудительной смены даты
     // Сравниваем новую forcedDate со старой. Если они различаются (и новая не null), применяем переход.
     if (widget.forcedDate != null && widget.forcedDate != oldWidget.forcedDate) {
@@ -103,40 +115,32 @@ class _EventTabViewState<T> extends State<EventTabView<T>> {
     }
   }
 
-  // Сортировка элементов
-  List<T> get _sortedItems {
+  void _recompute() {
     final list = List<T>.from(widget.items);
-    
-    if (widget.showAll) {
-      // Режим "Показать всё": всегда по дате (новые сверху)
+    if (widget.showAll || widget.sortByDateInDailyView) {
+      // По дате (новые сверху)
       list.sort((a, b) => widget.getDate(b).compareTo(widget.getDate(a)));
     } else {
-      // Режим "По дням"
-      if (widget.sortByDateInDailyView) {
-        // Сортировка по дате (новые сверху)
-        list.sort((a, b) => widget.getDate(b).compareTo(widget.getDate(a)));
-      } else {
-        // Сортировка по алфавиту метки
-        list.sort((a, b) {
-          final labelA = widget.getItemLabel(a).toLowerCase();
-          final labelB = widget.getItemLabel(b).toLowerCase();
-          return labelA.compareTo(labelB);
-        });
-      }
+      // По алфавиту метки
+      list.sort((a, b) {
+        final labelA = widget.getItemLabel(a).toLowerCase();
+        final labelB = widget.getItemLabel(b).toLowerCase();
+        return labelA.compareTo(labelB);
+      });
     }
-    
-    return list;
-  }
+    _sorted = list;
 
-  List<DateTime> get _availableDates {
     final set = <DateTime>{};
     for (final item in widget.items) {
       final d = widget.getDate(item);
       set.add(DateTime(d.year, d.month, d.day));
     }
-    final list = set.toList()..sort((a, b) => b.compareTo(a));
-    return list;
+    _dates = set.toList()..sort((a, b) => b.compareTo(a));
   }
+
+  List<T> get _sortedItems => _sorted;
+
+  List<DateTime> get _availableDates => _dates;
 
   void _goOlder() {
     setState(() {

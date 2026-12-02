@@ -23,10 +23,12 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _globalHaUrl;
   String? _globalHaToken;
   bool _isRefreshing = false;
+  late final Stream<List<AquariumTileData>> _tilesStream;
 
   @override
   void initState() {
     super.initState();
+    _tilesStream = widget.db.watchTiles();
     UiRefreshSignal.instance.addListener(_onExternalRefresh);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshHaStates();
@@ -55,11 +57,13 @@ class _HomeScreenState extends State<HomeScreen> {
       _globalHaUrl = await widget.db.getMeta('haBaseUrl');
       _globalHaToken = await widget.db.getMeta('haToken');
 
-      final tilesSnapshot = await widget.db.watchTiles().first;
+      final tilesSnapshot = await widget.db.tilesOnce();
 
       final temps = <String, double?>{};
       final lightsMap = <String, List<AquariumLight>>{};
       final statesMap = <String, Map<String, bool>>{};
+
+      final pending = <Future<void>>[];
 
       for (final tile in tilesSnapshot) {
         final a = tile.aquarium;
@@ -79,30 +83,37 @@ class _HomeScreenState extends State<HomeScreen> {
 
         if (!hasConnection) continue;
 
-        // Температура — через глобальные настройки
+        // HTTP-запросы к HA выполняем параллельно: последовательный опрос
+        // с таймаутом 10 с блокировал экран при недоступном сервере.
         final tempEntity = a.haTempEntityId?.trim();
         if (tempEntity != null && tempEntity.isNotEmpty) {
-          temps[a.id] = await HaService.fetchTemperature(
-            a,
-            fallbackUrl: _globalHaUrl,
-            fallbackToken: _globalHaToken,
+          pending.add(
+            HaService.fetchTemperature(
+              a,
+              fallbackUrl: _globalHaUrl,
+              fallbackToken: _globalHaToken,
+            ).then((t) {
+              if (t != null) temps[a.id] = t;
+            }),
           );
         }
 
-        // Состояния выключателей света
-        if (haLights.isNotEmpty) {
-          final states = <String, bool>{};
-          for (final l in haLights) {
-            final s = await HaService.fetchSwitchState(
+        for (final l in haLights) {
+          pending.add(
+            HaService.fetchSwitchState(
               url,
               token,
               l.haSwitchEntityId!.trim(),
-            );
-            if (s != null) states[l.id] = s;
-          }
-          if (states.isNotEmpty) statesMap[a.id] = states;
+            ).then((s) {
+              if (s != null) {
+                statesMap.putIfAbsent(a.id, () => {})[l.id] = s;
+              }
+            }),
+          );
         }
       }
+
+      await Future.wait(pending);
 
       if (!mounted) return;
       setState(() {
@@ -189,7 +200,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: StreamBuilder<List<AquariumTileData>>(
-        stream: widget.db.watchTiles(),
+        stream: _tilesStream,
         builder: (_, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
