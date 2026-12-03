@@ -93,12 +93,22 @@ class _WizardFormContainer extends StatefulWidget {
   State<_WizardFormContainer> createState() => _WizardFormContainerState();
 }
 
-class _WizardFormContainerState extends State<_WizardFormContainer> {
+class _WizardFormContainerState extends State<_WizardFormContainer>
+    with SingleTickerProviderStateMixin {
   double _maxKeyboardBottom = 0;
 
   /// Первое центрирование применяется мгновенно: окно должно сразу
   /// встать на итоговое место, без догоняющего сдвига после появления.
   bool _everCentered = false;
+
+  /// Въезд списка типов снизу при возврате карандашом — как при
+  /// первом открытии шторки, а не падение сверху вслед за клавиатурой.
+  late final AnimationController _entrance = AnimationController(
+    duration: const Duration(milliseconds: 250),
+    vsync: this,
+  )..value = 1.0;
+
+  bool? _wasCentered;
 
   @override
   void initState() {
@@ -109,6 +119,7 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
 
   @override
   void dispose() {
+    _entrance.dispose();
     widget.controller.keyboardExpected.removeListener(_onExpectedChanged);
     super.dispose();
   }
@@ -144,6 +155,18 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
     final instantCenter = centered && !_everCentered;
     if (centered) _everCentered = true;
 
+    // Смена шага: список типов въезжает снизу, детали встают
+    // на место мгновенно — при каждом переключении, не только первом.
+    final stepChanged = _wasCentered != null && _wasCentered != centered;
+    if (stepChanged) {
+      if (centered) {
+        _entrance.value = 1.0;
+      } else {
+        _entrance.forward(from: 0);
+      }
+    }
+    _wasCentered = centered;
+
     double targetBottom;
     if (expectedKeyboard) {
       final hint = _maxKeyboardBottom > 0 ? _maxKeyboardBottom : 300.0;
@@ -152,7 +175,10 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
         math.max(currentKeyboardBottom, hint),
       );
     } else {
-      targetBottom = math.max(systemBottom, currentKeyboardBottom);
+      // Во время въезда списка не следуем за скрывающейся клавиатурой,
+      // иначе список «спрыгивает» сверху вниз.
+      final keyboard = _entrance.isAnimating ? 0.0 : currentKeyboardBottom;
+      targetBottom = math.max(systemBottom, keyboard);
     }
 
     // На шаге деталей панель стоит над клавиатурой с зазором,
@@ -239,6 +265,17 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
       ],
     );
 
+    // Въезд списка типов снизу (при возврате карандашом): панель
+    // смещается вниз на высоту экрана и поднимается на место.
+    final slidingPanel = AnimatedBuilder(
+      animation: _entrance,
+      child: panel,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, (1 - _entrance.value) * mq.size.height),
+        child: child,
+      ),
+    );
+
     // Бокс полной высоты: маршрут шторки прижимает его к низу экрана,
     // а панель внутри прижата к низу области над зарезервированной
     // клавиатурой. Область клавиатуры зарезервирована заранее
@@ -261,7 +298,7 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
           ),
           Positioned.fill(
             child: AnimatedPadding(
-              duration: instantCenter
+              duration: instantCenter || stepChanged
                   ? Duration.zero
                   : centered
                       ? const Duration(milliseconds: 220)
@@ -275,7 +312,7 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
                     maxHeight: availableHeight,
                     maxWidth: centered ? 480 : double.infinity,
                   ),
-                  child: SizedBox(width: double.infinity, child: panel),
+                  child: SizedBox(width: double.infinity, child: slidingPanel),
                 ),
               ),
             ),

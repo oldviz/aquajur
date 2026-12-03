@@ -238,6 +238,23 @@ void main() {
 
     expect(find.text('Результат'), findsOneWidget);
     expect(find.text('Выберите тип теста'), findsNothing);
+
+    // Возврат карандашом: список снова внизу, без падения сверху.
+    await tester.tap(find.byTooltip('Изменить тип'));
+    await tester.pumpAndSettle();
+    expect(find.text('Выберите тип теста'), findsOneWidget);
+
+    // Повторный выбор: детали сразу на месте, без выпрыгивания снизу.
+    await tester.tap(find.text('Общая жёсткость'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Результат'), findsOneWidget);
+    final pos1 = tester.getBottomLeft(find.byType(NumberFormField)).dy;
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(
+      tester.getBottomLeft(find.byType(NumberFormField)).dy,
+      moreOrLessEquals(pos1, epsilon: 1),
+    );
   });
 
   testWidgets('переход к калькулятору из формы теста скрывает клавиатуру',
