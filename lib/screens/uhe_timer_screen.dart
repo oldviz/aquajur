@@ -137,6 +137,10 @@ class _UheTimerScreenState extends State<UheTimerScreen> {
     // === ЭКРАН pH: диапазон + инструкция + переход к сравнению ===
     if (_isPh) {
       return Scaffold(
+        // Полей ввода нет: раскладка не должна зависеть от клавиатуры,
+        // иначе при переходе с открытой клавиатурой низ экрана
+        // «дорисовывается» после её скрытия.
+        resizeToAvoidBottomInset: false,
         appBar: AppBar(title: const Text('Тест pH')),
         body: Padding(
           padding: bodyPadding,
@@ -182,6 +186,7 @@ class _UheTimerScreenState extends State<UheTimerScreen> {
         }
 
         return Scaffold(
+          resizeToAvoidBottomInset: false,
           appBar: AppBar(
             title: Text('Тест ${widget.testName}'),
             leading: IconButton(

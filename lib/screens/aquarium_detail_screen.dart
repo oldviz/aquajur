@@ -131,7 +131,7 @@ class _AquariumDetailScreenState extends State<AquariumDetailScreen>
   }
 
   Future<void> _openTestForm() async {
-    final date = await showWizardFormSheet<DateTime?>(
+    final date = await showWizardFormDialog<DateTime?>(
       context,
       (ctx, wizard) => TestForm(
         db: widget.db,

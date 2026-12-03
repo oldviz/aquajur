@@ -148,6 +148,9 @@ class _TestFormState extends State<TestForm> {
   }
 
   Future<double?> _pushScreen(Widget screen) {
+    // Клавиатура убирается до перехода: иначе новый экран сначала
+    // сжимается её высотой и «дорисовывает» нижнюю часть с задержкой.
+    FocusManager.instance.primaryFocus?.unfocus();
     return Navigator.push<double>(
       context,
       MaterialPageRoute(builder: (_) => screen),

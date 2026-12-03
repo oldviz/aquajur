@@ -15,6 +15,46 @@ class WizardFormController {
   }
 }
 
+/// Показывает форму wizard как диалог, центрированный по вертикали.
+/// В отличие от нижней шторки, окно не зависит от клавиатуры:
+/// не «лежит» на ней и не дёргается при её появлении.
+/// Возвращает результат T?, если форма была закрыта через Navigator.pop(result).
+Future<T?> showWizardFormDialog<T>(
+  BuildContext ctx,
+  Widget Function(BuildContext context, WizardFormController wizard) builder,
+) async {
+  final controller = WizardFormController();
+  try {
+    return await showDialog<T>(
+      context: ctx,
+      barrierDismissible: true,
+      builder: (context) {
+        final mq = MediaQuery.of(context);
+        return Dialog(
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 480,
+              maxHeight: mq.size.height -
+                  mq.viewPadding.top -
+                  mq.viewPadding.bottom -
+                  32,
+            ),
+            child: builder(context, controller),
+          ),
+        );
+      },
+    );
+  } finally {
+    controller.dispose();
+  }
+}
+
 /// Показывает пошаговую нижнюю шторку.
 /// Возвращает результат T?, если форма была закрыта с помощью Navigator.pop(result).
 Future<T?> showWizardFormSheet<T>(
