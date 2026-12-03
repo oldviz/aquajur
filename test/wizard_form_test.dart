@@ -172,6 +172,74 @@ void main() {
     );
   });
 
+  testWidgets('выбор типа открывает шаг деталей, а не сбрасывает список',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final visibility = TestVisibilityService();
+    addTearDown(visibility.dispose);
+
+    final aquariumId = await db.createAquarium(
+      name: 'Тестовый',
+      volume: 100,
+      l: 80,
+      w: 35,
+      h: 45,
+      glassThicknessMm: 8,
+      airGapCm: 2,
+      substrateHeightCm: 5,
+      substrateDisplacementFactor: 0.65,
+    );
+    final typeId = await db.addTestType('GH: Общая жёсткость');
+    await visibility.setVisible(typeId, true);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<TestVisibilityService>.value(
+        value: visibility,
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Center(
+              child: ElevatedButton(
+                onPressed: () => showWizardFormSheet<DateTime?>(
+                  context,
+                  (_, wizard) => TestForm(
+                    db: db,
+                    aquariumId: aquariumId,
+                    wizard: wizard,
+                  ),
+                  centerDetails: true,
+                ),
+                child: const Text('открыть'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('открыть'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+
+    // Шаг выбора типа.
+    expect(find.text('Выберите тип теста'), findsOneWidget);
+
+    // Выбор типа переводит на шаг деталей (форма не перемонтируется).
+    await tester.tap(find.text('Общая жёсткость'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Результат'), findsOneWidget);
+    expect(find.text('Выберите тип теста'), findsNothing);
+  });
+
   testWidgets('переход к калькулятору из формы теста скрывает клавиатуру',
       (tester) async {
     // Экран титрования рассчитан на высоту телефона.

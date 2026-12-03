@@ -185,50 +185,59 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
             ? Border.all(color: borderColor, width: 2)
             : null,
       ),
-      child: widget.child,
+      // Прозрачный Material между цветной панелью и содержимым:
+      // иначе ink-сплески ListTile рисуются под фоном панели
+      // и не видны (в debug — ещё и assertion).
+      child: Material(
+        type: MaterialType.transparency,
+        child: widget.child,
+      ),
     );
 
     // Крестик закрытия — круглая накладка на правый верхний угол
     // панели: центр круга ровно на углу. Внешняя половина круга
     // попадает в фоновую область, тап по которой тоже закрывает окно.
-    final panel = centered
-        ? Stack(
-            clipBehavior: Clip.none,
-            children: [
-              panelBox,
-              Positioned(
-                top: -16,
-                right: -16,
-                child: Tooltip(
-                  message: 'Закрыть',
-                  child: Material(
-                    color: colorScheme.surface,
-                    shape: CircleBorder(
-                      side: BorderSide(color: borderColor, width: 2),
-                    ),
-                    child: InkWell(
-                      onTap: () => Navigator.of(context).pop(),
-                      customBorder: const CircleBorder(),
-                      child: SizedBox(
-                        width: 32,
-                        height: 32,
-                        child: Icon(
-                          Icons.close,
-                          size: 20,
-                          color: Color.lerp(
-                            colorScheme.onSurfaceVariant,
-                            colorScheme.surface,
-                            0.5,
-                          ),
-                        ),
+    //
+    // Stack используется всегда, а не только в режиме деталей:
+    // смена структуры дерева (Container ↔ Stack) перемонтировала бы
+    // форму, и выбор типа сбрасывался бы обратно на шаг списка.
+    final panel = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        panelBox,
+        if (centered)
+          Positioned(
+            top: -16,
+            right: -16,
+            child: Tooltip(
+              message: 'Закрыть',
+              child: Material(
+                color: colorScheme.surface,
+                shape: CircleBorder(
+                  side: BorderSide(color: borderColor, width: 2),
+                ),
+                child: InkWell(
+                  onTap: () => Navigator.of(context).pop(),
+                  customBorder: const CircleBorder(),
+                  child: SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: Icon(
+                      Icons.close,
+                      size: 20,
+                      color: Color.lerp(
+                        colorScheme.onSurfaceVariant,
+                        colorScheme.surface,
+                        0.5,
                       ),
                     ),
                   ),
                 ),
               ),
-            ],
-          )
-        : panelBox;
+            ),
+          ),
+      ],
+    );
 
     // Бокс полной высоты: маршрут шторки прижимает его к низу экрана,
     // а панель внутри прижата к низу области над зарезервированной
