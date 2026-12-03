@@ -303,7 +303,8 @@ class _TestFormState extends State<TestForm> {
                   label: _typeName ?? 'Загрузка…',
                 ),
               ),
-              // Малозаметный крестик закрытия окна.
+              // Малозаметный крестик закрытия окна: цвет посередине
+              // между основным и фоном панели.
               IconButton(
                 onPressed: () => Navigator.pop(context),
                 tooltip: 'Закрыть',
@@ -312,8 +313,12 @@ class _TestFormState extends State<TestForm> {
                 padding: const EdgeInsets.all(4),
                 icon: Icon(
                   Icons.close,
-                  size: 18,
-                  color: colorScheme.onSurfaceVariant,
+                  size: 20,
+                  color: Color.lerp(
+                    colorScheme.onSurfaceVariant,
+                    colorScheme.surface,
+                    0.5,
+                  ),
                 ),
               ),
             ],

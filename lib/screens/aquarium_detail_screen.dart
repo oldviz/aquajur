@@ -252,18 +252,20 @@ class _AquariumDetailScreenState extends State<AquariumDetailScreen>
                   labelColor: colorScheme.primary,
                   unselectedLabelColor: colorScheme.onSurfaceVariant,
                   indicatorWeight: 3,
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 8),
                   labelStyle: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
                   ),
                   unselectedLabelStyle: const TextStyle(fontSize: 11),
+                  // Высота меньше стандартной: метки ближе к полосе
+                  // индикатора, но не вплотную.
                   tabs: const [
-                    Tab(text: 'Тесты'),
-                    Tab(text: 'УДО'),
-                    Tab(text: 'Обслуживание'),
-                    Tab(text: 'Обитатели'),
-                    Tab(text: 'Заметки'),
+                    Tab(text: 'Тесты', height: 36),
+                    Tab(text: 'УДО', height: 36),
+                    Tab(text: 'Обслуживание', height: 36),
+                    Tab(text: 'Обитатели', height: 36),
+                    Tab(text: 'Заметки', height: 36),
                   ],
                 ),
               ),
