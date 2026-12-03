@@ -1,0 +1,800 @@
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #101418; color: #dfe6ec;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  /* ---------- toolbar ---------- */
+  #toolbar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 8px 12px; background: #161c22; border-bottom: 1px solid #263039;
+  }
+  #toolbar .title { font-weight: 700; font-size: 14px; margin-right: 8px; color: #4DD0E1; }
+  .tbtn {
+    background: #1f2830; color: #cfd8e0; border: 1px solid #33404c;
+    border-radius: 8px; padding: 6px 12px; font-size: 12px; cursor: pointer;
+  }
+  .tbtn:hover { background: #28343e; }
+  .tbtn.active { background: #0e3a42; border-color: #4DD0E1; color: #4DD0E1; }
+  .tbtn.primary { background: #0e3a42; border-color: #4DD0E1; color: #4DD0E1; font-weight: 600; }
+  .sep { width: 1px; height: 22px; background: #2c3742; margin: 0 4px; }
+  #hint { font-size: 11px; color: #7d8b98; margin-left: auto; }
+  /* ---------- layout ---------- */
+  #main { flex: 1; display: flex; min-height: 0; }
+  #canvasWrap {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    overflow: auto; padding: 20px; position: relative;
+    background:
+      radial-gradient(circle at 50% 30%, #171d24 0%, #101418 70%);
+  }
+  #phoneScaler { transform-origin: center center; }
+  #phone {
+    width: 390px; height: 844px; position: relative; overflow: hidden;
+    border-radius: 28px; border: 6px solid #05070a;
+    box-shadow: 0 20px 60px rgba(0,0,0,.6);
+    background: #1A1A1A;
+  }
+  /* ---------- selection ---------- */
+  #selBox {
+    position: absolute; pointer-events: none; display: none;
+    outline: 2px solid #4DD0E1; outline-offset: 0; z-index: 9998;
+  }
+  #selBox .handle {
+    position: absolute; width: 10px; height: 10px; background: #4DD0E1;
+    border: 1px solid #063a42; border-radius: 2px; pointer-events: auto;
+  }
+  #selTag {
+    position: absolute; top: -22px; left: -2px; background: #4DD0E1; color: #06232a;
+    font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
+    white-space: nowrap; pointer-events: none;
+  }
+  /* ---------- side panel ---------- */
+  #side {
+    width: 320px; min-width: 320px; background: #141a20;
+    border-left: 1px solid #263039; overflow-y: auto; padding: 14px;
+  }
+  #side h2 { font-size: 13px; color: #4DD0E1; margin-bottom: 4px; }
+  #crumb { font-size: 11px; color: #7d8b98; margin-bottom: 12px; word-break: break-all; }
+  .propGroup { margin-bottom: 14px; }
+  .propGroup .gtitle {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .8px;
+    color: #66788a; margin-bottom: 6px;
+  }
+  .prow { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .prow label { flex: 0 0 108px; font-size: 12px; color: #aebbc7; }
+  .prow input[type=number], .prow input[type=text], .prow select {
+    flex: 1; min-width: 0; background: #0e1319; border: 1px solid #2c3742;
+    color: #dfe6ec; border-radius: 6px; padding: 5px 7px; font-size: 12px;
+  }
+  .prow input[type=color] {
+    flex: 1; height: 28px; background: #0e1319; border: 1px solid #2c3742;
+    border-radius: 6px; padding: 2px; cursor: pointer;
+  }
+  .prow input[type=range] { flex: 1; }
+  #noSel { color: #66788a; font-size: 13px; line-height: 1.6; }
+  .sideBtns { display: flex; gap: 8px; margin-top: 6px; }
+  /* ---------- export modal ---------- */
+  #exportModal {
+    position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none;
+    align-items: center; justify-content: center; z-index: 10000;
+  }
+  #exportModal .box {
+    width: min(680px, 92vw); max-height: 84vh; background: #161c22;
+    border: 1px solid #33404c; border-radius: 14px; padding: 18px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  #exportModal h3 { color: #4DD0E1; font-size: 15px; }
+  #exportText {
+    flex: 1; min-height: 300px; background: #0e1319; color: #cfd8e0;
+    border: 1px solid #2c3742; border-radius: 8px; padding: 12px;
+    font-family: Consolas, monospace; font-size: 12px; resize: vertical;
+  }
+  #exportModal .row { display: flex; gap: 8px; justify-content: flex-end; }
+  /* ---------- phone inner helpers ---------- */
+  .ph { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  [data-nid] { cursor: pointer; }
+</style>
+
+<div id="toolbar">
+  <span class="title">UI Конструктор · Aquarium Journal</span>
+  <button class="tbtn scr active" data-scr="aquarium">Аквариум</button>
+  <button class="tbtn scr" data-scr="form">Форма теста</button>
+  <button class="tbtn scr" data-scr="timer">Таймер</button>
+  <button class="tbtn scr" data-scr="compare">Сравнение</button>
+  <span class="sep"></span>
+  <button class="tbtn" id="stepToggle" style="display:none">Шаг: детали</button>
+  <button class="tbtn" id="themeToggle">Тема: тёмная</button>
+  <span class="sep"></span>
+  <button class="tbtn" id="undoBtn">↶ Отмена</button>
+  <button class="tbtn" id="resetAll">Сбросить всё</button>
+  <button class="tbtn primary" id="exportBtn">Экспорт изменений</button>
+  <span id="hint">клик — выбрать · тяни — двигать · углы — резайз · Esc — родитель · Ctrl+Z — отмена</span>
+</div>
+
+<div id="main">
+  <div id="canvasWrap">
+    <div id="phoneScaler"><div id="phone"></div></div>
+  </div>
+  <div id="side">
+    <div id="noSel">
+      <b style="color:#aebbc7">Как пользоваться</b><br><br>
+      1. Кликните по элементу на экране телефона — он выделится.<br>
+      2. Справа появятся свойства: цвета, бордер, радиус, отступы, шрифт, размеры.<br>
+      3. Тяните выделенный элемент, чтобы двигать; тяните за уголки — чтобы менять размер.<br>
+      4. Esc — выбрать родительский контейнер.<br>
+      5. «Экспорт изменений» — текст правок; вставьте его в чат, и я перенесу их в Flutter-код.<br><br>
+      Переключайте экраны и тему в панели сверху. Все значения изначально совпадают с кодом приложения.
+    </div>
+    <div id="props" style="display:none">
+      <h2 id="propName"></h2>
+      <div id="crumb"></div>
+      <div id="propFields"></div>
+      <div class="sideBtns">
+        <button class="tbtn" id="parentBtn">↑ Родитель</button>
+        <button class="tbtn" id="resetEl">Сбросить элемент</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="exportModal">
+  <div class="box">
+    <h3>Изменения для переноса в Flutter</h3>
+    <textarea id="exportText" readonly></textarea>
+    <div class="row">
+      <button class="tbtn" id="copyExport">Копировать</button>
+      <button class="tbtn" id="closeExport">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ================= palette ================= */
+const PALETTES = {
+  dark: {
+    scaffold:'#1A1A1A', sheet:'#242424', tabbar:'#0F1F2F', accent:'#4DD0E1',
+    card:'#2C2C2C', text:'#F0F0F0', textSec:'#AFAFAF', border:'#191919',
+    fieldBorder:'#757575', outline:'#444444', positive:'#69F0AE', negative:'#FF5252',
+    keyboard:'#111111', badgeX:'#676767', dim:'rgba(0,0,0,0.55)', white:'#FFFFFF'
+  },
+  light: {
+    scaffold:'#F5F5F5', sheet:'#FFFFFF', tabbar:'#E0E0E0', accent:'#00838F',
+    card:'#EEEEEE', text:'#212121', textSec:'#757575', border:'#B3B3B3',
+    fieldBorder:'#BDBDBD', outline:'#CCCCCC', positive:'#2E7D32', negative:'#C62828',
+    keyboard:'#E8E8E8', badgeX:'#9E9E9E', dim:'rgba(0,0,0,0.35)', white:'#FFFFFF'
+  }
+};
+let theme = 'dark';
+const P = k => PALETTES[theme][k];
+
+/* ================= icons ================= */
+const ICON_PATHS = {
+  x:'M6 6l12 12M18 6L6 18',
+  plus:'M12 5v14M5 12h14',
+  back:'M15 6l-6 6 6 6',
+  flask:'M9 3h6M10 3v6l-5.2 9.2A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.8L14 9V3M8 15h8',
+  pencil:'M4 20l4.5-1L20 7.5l-3.5-3.5L5 15.5 4 20zM13.5 6.5l3.5 3.5',
+  save:'M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7',
+  calendar:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
+  rotate:'M20 12a8 8 0 1 1-2.9-6.2M20 4v5h-5',
+  swap:'M4 7h13l-3-3M20 17H7l3 3',
+  gear:'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M19.1 4.9l-2.2 2.2M7.1 16.9l-2.2 2.2',
+  check:'M5 13l4 4L19 7'
+};
+function icon(name, size, color) {
+  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="'+(color||'currentColor')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="'+ICON_PATHS[name]+'"/></svg>';
+}
+
+/* ================= node helpers ================= */
+let UID = 0;
+function N(name, style, opts) {
+  opts = opts || {};
+  return {
+    id: opts.id || ('n' + (UID++)),
+    name, style: style || {}, children: opts.children || [],
+    text: opts.text, html: opts.html, parent: null
+  };
+}
+function flex(dir, style, children, name, opts) {
+  return N(name || 'Контейнер', Object.assign({ display:'flex', flexDirection:dir }, style),
+    Object.assign({ children }, opts));
+}
+
+/* ================= screens ================= */
+function appBar(title, opts) {
+  opts = opts || {};
+  return flex('row', {
+    height:'56px', minHeight:'56px', background:P('tabbar'),
+    alignItems:'center', padding:'0 12px', gap:'8px'
+  }, [
+    opts.back ? N('Кнопка назад', { width:'36px', height:'36px', display:'flex', alignItems:'center', justifyContent:'center', color:P('text'), borderRadius:'18px' }, { html: icon('back',22), id:'appbar-back' }) : N('', {width:'0'}),
+    N('Заголовок', { fontSize:'18px', fontWeight:'600', color:P('text'), flex:'1' }, { text: title, id:'appbar-title' })
+  ], 'AppBar', { id:'appbar' });
+}
+
+function scrAquarium() {
+  const tabs = ['Тесты','УДО','Обслуживание','Обитатели','Заметки'];
+  const tabRow = flex('row', { background:P('sheet'), alignItems:'stretch', overflow:'hidden', position:'relative' },
+    tabs.map((t,i) => N('Вкладка «'+t+'»', {
+      padding:'0 8px', height:'36px', display:'flex', alignItems:'center',
+      fontSize:'11px', fontWeight: i===0?'600':'400',
+      color: i===0?P('accent'):P('textSec'),
+      borderBottom: i===0?'3px solid '+P('accent'):'3px solid transparent',
+      whiteSpace:'nowrap'
+    }, { text:t, id:'tab-'+i })), 'Вкладки', { id:'tabbar' });
+  const fade = N('Градиент края', {
+    position:'absolute', right:'0', top:'0', bottom:'0', width:'24px',
+    background:'linear-gradient(to left, '+P('sheet')+', transparent)', pointerEvents:'none'
+  }, { id:'tab-fade' });
+  tabRow.children.push(fade);
+
+  function tile(code, name, val, date, id) {
+    return flex('column', { background:P('card'), borderRadius:'12px', padding:'12px', gap:'6px' }, [
+      flex('row', { justifyContent:'space-between', alignItems:'center' }, [
+        N('Название теста', { fontSize:'14px', fontWeight:'600', color:P('text') }, { text:code+': '+name }),
+        N('Дата', { fontSize:'11px', color:P('textSec') }, { text:date })
+      ], 'Строка заголовка'),
+      N('Значение', { fontSize:'16px', fontWeight:'700', color:P('accent') }, { text:val })
+    ], 'Карточка '+code, { id });
+  }
+  return flex('column', { position:'absolute', inset:'0', background:P('scaffold') }, [
+    appBar('Аквариум'),
+    flex('row', { padding:'14px 16px', alignItems:'center', justifyContent:'space-between' }, [
+      flex('column', { gap:'2px' }, [
+        N('Название аквариума', { fontSize:'20px', fontWeight:'700', color:P('text') }, { text:'Мой аквариум', id:'aq-name' }),
+        N('Подзаголовок', { fontSize:'13px', color:P('textSec') }, { text:'100 л · 80×35×45 см', id:'aq-sub' })
+      ], 'Шапка'),
+      N('Кнопка правки', { width:'36px', height:'36px', display:'flex', alignItems:'center', justifyContent:'center', color:P('accent') }, { html:icon('pencil',20), id:'aq-edit' })
+    ], 'Шапка аквариума', { id:'aq-header' }),
+    tabRow,
+    flex('column', { flex:'1', padding:'12px', gap:'10px', overflow:'hidden' }, [
+      tile('NO3','Нитраты','40.00 мг/л','03.12','tile-no3'),
+      tile('GH','Общая жёсткость','8.0 °dGH','02.12','tile-gh'),
+      tile('pH','Кислотность','7.2','01.12','tile-ph')
+    ], 'Список тестов', { id:'test-list' }),
+    N('FAB +', {
+      position:'absolute', right:'16px', bottom:'16px', width:'56px', height:'56px',
+      borderRadius:'28px', background:P('accent'), color: theme==='dark'?'#06232a':'#FFFFFF',
+      display:'flex', alignItems:'center', justifyContent:'center',
+      boxShadow:'0 4px 14px rgba(0,0,0,.4)'
+    }, { html:icon('plus',26), id:'fab' })
+  ], 'Экран аквариума', { id:'root-aquarium' });
+}
+
+function fieldBox(label, value, id, opts) {
+  opts = opts || {};
+  return N('Поле «'+label+'»', {
+    position:'relative', border:'1px solid '+P('fieldBorder'), borderRadius:'4px',
+    height:'48px', display:'flex', alignItems:'center', padding:'0 12px',
+    flex: opts.flex || 'none', width: opts.width || 'auto', minWidth:'0'
+  }, { id, children:[
+    N('Метка «'+label+'»', {
+      position:'absolute', top:'-8px', left:'10px', background:P('sheet'),
+      padding:'0 4px', fontSize:'12px', color:P('textSec')
+    }, { text:label, id:id+'-label' }),
+    N('Значение', { fontSize:'15px', color:P('text'), flex:'1', overflow:'hidden', whiteSpace:'nowrap' }, { text:value, id:id+'-value' }),
+    opts.calendar ? N('Иконка календаря', { color:P('textSec'), display:'flex' }, { html:icon('calendar',18), id:id+'-cal' }) : N('',{width:'0'})
+  ]});
+}
+function iconBtn(glyph, id, color) {
+  return N('Кнопка '+id, {
+    width:'48px', height:'48px', minWidth:'48px', display:'flex',
+    alignItems:'center', justifyContent:'center', color: color || P('accent'), borderRadius:'24px'
+  }, { html:icon(glyph,22), id });
+}
+
+function scrForm() {
+  const bg = flex('column', { position:'absolute', inset:'0', background:P('scaffold'), filter:'brightness(0.6)' }, [
+    appBar('Аквариум'),
+    N('Фон-список', { flex:'1', background:P('scaffold') }, { id:'form-bg' })
+  ], 'Затемнённый фон', { id:'form-dim' });
+
+  const kids = [bg];
+  if (formStep === 'details') {
+    const panel = flex('column', {
+      position:'absolute', left:'16px', right:'16px', bottom:'316px',
+      background:P('sheet'), borderRadius:'8px', border:'2px solid '+P('border'),
+      padding:'16px', gap:'12px'
+    }, [
+      flex('row', { alignItems:'center', gap:'8px' }, [
+        N('Код теста', { fontSize:'14px', fontWeight:'600', color:P('accent') }, { text:'GH', id:'f-code' }),
+        N('Название теста', { fontSize:'14px', color:P('text'), flex:'1', overflow:'hidden', whiteSpace:'nowrap' }, { text:'Общая жёсткость', id:'f-name' })
+      ], 'Строка типа', { id:'f-type-row' }),
+      flex('row', { alignItems:'center', gap:'0' }, [
+        fieldBox('Результат','8.0','f-result',{flex:'1'}),
+        iconBtn('flask','f-tube',P('accent')),
+        iconBtn('pencil','f-edit',P('accent')),
+        iconBtn('save','f-save',P('accent'))
+      ], 'Строка результата', { id:'f-result-row' }),
+      fieldBox('Дата','03.12.2026','f-date',{width:'100%',calendar:true}),
+      N('Крестик-бейдж', {
+        position:'absolute', top:'-16px', right:'-16px', width:'32px', height:'32px',
+        borderRadius:'16px', background:P('sheet'), border:'2px solid '+P('border'),
+        display:'flex', alignItems:'center', justifyContent:'center', color:P('badgeX')
+      }, { html:icon('x',20), id:'f-badge' })
+    ], 'Панель модалки', { id:'f-panel' });
+    kids.push(panel);
+    kids.push(N('Клавиатура (резерв)', {
+      position:'absolute', left:'0', right:'0', bottom:'0', height:'300px',
+      background:P('keyboard'), display:'flex', alignItems:'center', justifyContent:'center',
+      fontSize:'12px', color:P('textSec')
+    }, { text:'клавиатура · зарезервировано 300 px', id:'f-keyboard' }));
+  } else {
+    const rows = [['NO2','Нитриты'],['NO3','Нитраты'],['PO4','Фосфаты'],['GH','Общая жёсткость'],['K','Калий']];
+    const panel = flex('column', {
+      position:'absolute', left:'0', right:'0', bottom:'0',
+      background:P('sheet'), borderRadius:'16px 16px 0 0', padding:'16px', gap:'4px'
+    }, [
+      flex('row', { alignItems:'center', justifyContent:'space-between', marginBottom:'8px' }, [
+        N('Заголовок шага', { fontSize:'16px', fontWeight:'600', color:P('text') }, { text:'Выберите тип теста', id:'ft-title' }),
+        N('Крестик', { width:'32px', height:'32px', display:'flex', alignItems:'center', justifyContent:'center', color:P('textSec') }, { html:icon('x',20), id:'ft-close' })
+      ], 'Шапка', { id:'ft-header' }),
+      ...rows.map((r,i) => flex('row', { padding:'12px 8px', gap:'0', alignItems:'center', borderRadius:'8px' }, [
+        N('Код', { width:'78px', fontSize:'14px', fontWeight:'600', color:P('accent') }, { text:r[0] }),
+        N('Название', { fontSize:'14px', color:P('text') }, { text:r[1] })
+      ], 'Тип '+r[0], { id:'ft-row-'+i })),
+      flex('row', { padding:'12px 8px', gap:'10px', alignItems:'center', color:P('accent') }, [
+        N('Иконка +', { display:'flex' }, { html:icon('plus',18) }),
+        N('Текст', { fontSize:'14px', fontWeight:'600' }, { text:'Добавить тип' })
+      ], 'Добавить тип', { id:'ft-add' }),
+      flex('row', { padding:'12px 8px', gap:'10px', alignItems:'center', color:P('textSec') }, [
+        N('Иконка шестерёнки', { display:'flex' }, { html:icon('gear',18) }),
+        N('Текст', { fontSize:'14px' }, { text:'Управление видимостью' })
+      ], 'Управление', { id:'ft-manage' })
+    ], 'Шторка выбора типа', { id:'ft-panel' });
+    kids.push(panel);
+  }
+  return flex('column', { position:'absolute', inset:'0' }, kids, 'Форма теста', { id:'root-form' });
+}
+
+function scrTimer() {
+  return flex('column', { position:'absolute', inset:'0', background:P('scaffold') }, [
+    appBar('Тест NO3', { back:true }),
+    flex('column', { flex:'1', padding:'16px', gap:'16px', overflow:'hidden' }, [
+      flex('column', { background:P('card'), borderRadius:'12px', padding:'16px', gap:'8px' }, [
+        N('Заголовок инструкции', { fontSize:'14px', fontWeight:'700', color:P('text') }, { text:'Инструкция', id:'t-instr-title' }),
+        N('Шаг 1', { fontSize:'13px', color:P('textSec'), lineHeight:'1.5' }, { text:'1. Налейте 5 мл аквариумной воды в кювету.', id:'t-s1' }),
+        N('Шаг 2', { fontSize:'13px', color:P('textSec'), lineHeight:'1.5' }, { text:'2. Добавьте 5 капель реактива, встряхните.', id:'t-s2' }),
+        N('Шаг 3', { fontSize:'13px', color:P('textSec'), lineHeight:'1.5' }, { text:'3. Подождите 3 минуты до проявления цвета.', id:'t-s3' })
+      ], 'Карточка инструкции', { id:'t-instr' }),
+      flex('column', { alignItems:'center', gap:'12px', padding:'12px 0' }, [
+        N('Кольцо таймера', {
+          width:'170px', height:'170px', borderRadius:'85px',
+          border:'6px solid '+P('accent'), display:'flex', alignItems:'center', justifyContent:'center'
+        }, { id:'t-ring', children:[
+          N('Время', { fontSize:'42px', fontWeight:'700', color:P('text') }, { text:'03:00', id:'t-time' })
+        ]}),
+        N('Подпись', { fontSize:'12px', color:P('textSec') }, { text:'до готовности', id:'t-caption' })
+      ], 'Таймер', { id:'t-timer' }),
+      N('Кнопка запуска', {
+        height:'48px', borderRadius:'24px', border:'1px solid '+P('accent'),
+        color:P('accent'), display:'flex', alignItems:'center', justifyContent:'center',
+        fontSize:'14px', fontWeight:'700', letterSpacing:'.5px'
+      }, { text:'ЗАПУСТИТЬ', id:'t-start' }),
+      N('Кнопка сравнения', {
+        height:'50px', borderRadius:'25px', background:P('accent'),
+        color: theme==='dark'?'#06232a':'#FFFFFF', display:'flex', alignItems:'center', justifyContent:'center',
+        fontSize:'14px', fontWeight:'700', letterSpacing:'.5px', gap:'8px'
+      }, { id:'t-compare', html:icon('check',20)+'<span style="margin-left:8px">СРАВНИТЬ ЦВЕТ</span>' })
+    ], 'Тело экрана', { id:'t-body' })
+  ], 'Экран таймера', { id:'root-timer' });
+}
+
+function scrCompare() {
+  function cuvette(fill, caption, id) {
+    return flex('column', { alignItems:'center', gap:'8px', width:'120px' }, [
+      N('Кювета', { width:'120px', height:'120px', borderRadius:'60px', background:fill, border:'1px solid '+P('outline') }, { id:id+'-circle' }),
+      N('Подпись', { fontSize:'12px', fontWeight:'600', color:P('textSec') }, { text:caption, id:id+'-cap' })
+    ], 'Кювета «'+caption+'»', { id });
+  }
+  function pill(glyph, label, id) {
+    return flex('row', {
+      height:'38px', borderRadius:'20px', border:'1px solid '+P('outline'),
+      background:P('card'), alignItems:'center', padding:'0 14px', gap:'8px',
+      color:P('text'), fontSize:'12px', fontWeight:'600'
+    }, [
+      N('Иконка', { color:P('accent'), display:'flex' }, { html:icon(glyph,18) }),
+      N('Текст', {}, { text:label })
+    ], 'Кнопка «'+label+'»', { id });
+  }
+  return flex('column', { position:'absolute', inset:'0', background:P('scaffold') }, [
+    appBar('Нитраты Тестирование', { back:true }),
+    flex('column', { flex:'1', padding:'16px 24px', gap:'14px', overflow:'hidden' }, [
+      flex('row', { justifyContent:'center', gap:'24px', padding:'16px 0' }, [
+        cuvette(P('white'),'Реактив','c-reagent'),
+        cuvette('#D1FF99','Вода','c-water')
+      ], 'Пара кювет', { id:'c-pair' }),
+      flex('row', { justifyContent:'center', gap:'10px' }, [
+        pill('rotate','Повернуть','c-rotate'),
+        pill('swap','Переставить','c-swap')
+      ], 'Кнопки пары', { id:'c-btns' }),
+      flex('column', { gap:'6px', padding:'8px 0' }, [
+        N('Трек ползунка', { position:'relative', height:'20px', display:'flex', alignItems:'center' }, { id:'c-slider', children:[
+          N('Дорожка', { position:'absolute', left:'0', right:'0', height:'4px', borderRadius:'2px', background:P('outline') }, { id:'c-track' }),
+          N('Заполнение', { position:'absolute', left:'0', width:'50%', height:'4px', borderRadius:'2px', background:P('accent') }, { id:'c-fill' }),
+          N('Бегунок', { position:'absolute', left:'calc(50% - 8px)', width:'16px', height:'16px', borderRadius:'8px', background:P('accent') }, { id:'c-thumb' })
+        ]}),
+        flex('row', { justifyContent:'space-between', fontSize:'11px', color:P('textSec') }, [
+          N('Мин', {}, { text:'0' }), N('Макс', {}, { text:'150' })
+        ], 'Шкала')
+      ], 'Ползунок', { id:'c-slider-group' }),
+      N('Блок результата', {
+        border:'1px solid '+P('accent'), borderRadius:'8px', padding:'12px 24px',
+        display:'flex', alignItems:'center', justifyContent:'center'
+      }, { id:'c-result', children:[
+        N('Значение результата', { fontSize:'26px', fontWeight:'700', color:P('accent') }, { text:'40.00 мг/л', id:'c-value' })
+      ]}),
+      N('Кнопка ГОТОВО', {
+        height:'50px', borderRadius:'25px', background:P('accent'),
+        color: theme==='dark'?'#06232a':'#FFFFFF', display:'flex', alignItems:'center', justifyContent:'center',
+        fontSize:'14px', fontWeight:'700', gap:'8px'
+      }, { id:'c-done', html:icon('check',20)+'<span style="margin-left:8px">ГОТОВО</span>' })
+    ], 'Тело экрана', { id:'c-body' })
+  ], 'Экран сравнения', { id:'root-compare' });
+}
+
+/* ================= engine ================= */
+const SCREENS = {
+  aquarium: { name:'Аквариум', build:scrAquarium },
+  form: { name:'Форма теста', build:scrForm },
+  timer: { name:'Таймер', build:scrTimer },
+  compare: { name:'Сравнение', build:scrCompare }
+};
+let currentScreen = 'aquarium';
+let formStep = 'details';
+let registry = {};      // id -> {el, node, base}
+let nodeIndex = {};     // id -> {name, screen} (переживает смену экранов)
+let overrides = {};     // id -> {prop: value}
+let undoStack = [];
+let selected = null;
+
+const phone = document.getElementById('phone');
+const selBox = document.createElement('div');
+selBox.id = 'selBox';
+selBox.innerHTML = '<div id="selTag"></div>' +
+  ['nw','n','ne','e','se','s','sw','w'].map(d =>
+    '<div class="handle" data-h="'+d+'" style="'+handlePos(d)+'"></div>').join('');
+function handlePos(d) {
+  const m = { nw:'left:-5px;top:-5px;cursor:nw-resize', n:'left:calc(50% - 5px);top:-5px;cursor:n-resize',
+    ne:'right:-5px;top:-5px;cursor:ne-resize', e:'right:-5px;top:calc(50% - 5px);cursor:e-resize',
+    se:'right:-5px;bottom:-5px;cursor:se-resize', s:'left:calc(50% - 5px);bottom:-5px;cursor:s-resize',
+    sw:'left:-5px;bottom:-5px;cursor:sw-resize', w:'left:-5px;top:calc(50% - 5px);cursor:w-resize' };
+  return m[d];
+}
+
+function renderNode(node, parentEl) {
+  const el = document.createElement('div');
+  el.dataset.nid = node.id;
+  Object.assign(el.style, node.style);
+  if (node.html != null) el.innerHTML = node.html;
+  else if (node.text != null) el.textContent = node.text;
+  node.children.forEach(ch => { ch.parent = node; renderNode(ch, el); });
+  parentEl.appendChild(el);
+  registry[node.id] = { el, node, base: Object.assign({}, node.style) };
+  nodeIndex[node.id] = { name: node.name, screen: SCREENS[currentScreen].name };
+  applyOverrides(node.id);
+  return el;
+}
+function applyOverrides(id) {
+  const r = registry[id]; if (!r) return;
+  const ov = overrides[id] || {};
+  let tx = 0, ty = 0;
+  for (const k in ov) {
+    if (k === '_tx') tx = ov[k];
+    else if (k === '_ty') ty = ov[k];
+    else if (k === '_text') r.el.textContent = ov[k];
+    else r.el.style[k] = ov[k];
+  }
+  if (ov.borderWidth != null || ov.borderColor != null) r.el.style.borderStyle = 'solid';
+  if (ov.width != null || ov.height != null) r.el.style.flex = '0 0 auto';
+  if (tx || ty) r.el.style.transform = 'translate('+tx+'px,'+ty+'px)';
+}
+function render() {
+  registry = {};
+  phone.innerHTML = '';
+  phone.style.background = P('scaffold');
+  const tree = SCREENS[currentScreen].build();
+  renderNode(tree, phone);
+  phone.appendChild(selBox);
+  selected = null; hideSel(); showProps(null);
+  fitPhone();
+}
+function fitPhone() {
+  const wrap = document.getElementById('canvasWrap');
+  const s = Math.min((wrap.clientHeight - 40) / 856, (wrap.clientWidth - 40) / 402, 1.15);
+  document.getElementById('phoneScaler').style.transform = 'scale(' + s + ')';
+  phoneScale = s;
+}
+let phoneScale = 1;
+window.addEventListener('resize', () => { fitPhone(); refreshSel(); });
+
+/* ---------- selection ---------- */
+function offsetInPhone(el) {
+  let x = 0, y = 0, e = el;
+  while (e && e !== phone) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+  return { x, y };
+}
+function select(id) {
+  selected = id;
+  refreshSel();
+  showProps(id);
+}
+function refreshSel() {
+  if (!selected || !registry[selected]) { hideSel(); return; }
+  const el = registry[selected].el;
+  const p = offsetInPhone(el);
+  const ov = overrides[selected] || {};
+  selBox.style.display = 'block';
+  selBox.style.left = (p.x + (+ov._tx || 0)) + 'px';
+  selBox.style.top = (p.y + (+ov._ty || 0)) + 'px';
+  selBox.style.width = el.offsetWidth + 'px';
+  selBox.style.height = el.offsetHeight + 'px';
+  document.getElementById('selTag').textContent = registry[selected].node.name;
+}
+function hideSel() { selBox.style.display = 'none'; }
+function deselect() { selected = null; hideSel(); showProps(null); }
+
+phone.addEventListener('mousedown', e => {
+  const h = e.target.closest('.handle');
+  if (h && selected) { startResize(e, h.dataset.h); return; }
+  if (e.target === selBox || e.target.id === 'selTag') { if (selected) startDrag(e); return; }
+  const t = e.target.closest('[data-nid]');
+  if (!t || t === phone) { deselect(); return; }
+  const id = t.dataset.nid;
+  select(id);
+  startDrag(e, true);
+});
+
+/* ---------- drag / resize ---------- */
+let drag = null;
+function startDrag(e, maybe) {
+  const r = registry[selected]; if (!r) return;
+  const ov = overrides[selected] || {};
+  drag = {
+    mode:'move', maybe, startX:e.clientX, startY:e.clientY,
+    tx0: ov._tx || 0, ty0: ov._ty || 0, moved:false
+  };
+  e.preventDefault();
+}
+function startResize(e, handle) {
+  const r = registry[selected]; if (!r) return;
+  const ov = overrides[selected] || {};
+  drag = {
+    mode:'resize', handle, startX:e.clientX, startY:e.clientY,
+    w0:r.el.offsetWidth, h0:r.el.offsetHeight,
+    tx0: ov._tx || 0, ty0: ov._ty || 0,
+    prevW: ov.width, prevH: ov.height, moved:false
+  };
+  e.preventDefault(); e.stopPropagation();
+}
+window.addEventListener('mousemove', e => {
+  if (!drag || !selected) return;
+  const dx = (e.clientX - drag.startX) / phoneScale;
+  const dy = (e.clientY - drag.startY) / phoneScale;
+  if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+  drag.moved = true;
+  const ov = overrides[selected] = overrides[selected] || {};
+  if (drag.mode === 'move') {
+    ov._tx = Math.round(drag.tx0 + dx);
+    ov._ty = Math.round(drag.ty0 + dy);
+  } else {
+    const h = drag.handle;
+    let w = drag.w0, hh = drag.h0;
+    if (h.includes('e')) w = drag.w0 + dx;
+    if (h.includes('w')) w = drag.w0 - dx;
+    if (h.includes('s')) hh = drag.h0 + dy;
+    if (h.includes('n')) hh = drag.h0 - dy;
+    ov.width = Math.max(8, Math.round(w)) + 'px';
+    ov.height = Math.max(8, Math.round(hh)) + 'px';
+    if (h.includes('w')) ov._tx = Math.round(drag.tx0 + dx);
+    if (h.includes('n')) ov._ty = Math.round(drag.ty0 + dy);
+  }
+  applyOverrides(selected);
+  refreshSel();
+});
+window.addEventListener('mouseup', () => {
+  if (drag && drag.moved && selected) {
+    const ov = overrides[selected];
+    if (drag.mode === 'move') {
+      pushUndo(selected, '_tx', drag.tx0); pushUndo(selected, '_ty', drag.ty0);
+    } else {
+      pushUndo(selected, 'width', drag.prevW); pushUndo(selected, 'height', drag.prevH);
+    }
+    showProps(selected);
+  }
+  drag = null;
+});
+
+/* ---------- undo ---------- */
+function pushUndo(id, prop, prev) { undoStack.push({ id, prop, prev }); }
+function setProp(id, prop, value, record) {
+  const ov = overrides[id] = overrides[id] || {};
+  if (record !== false) pushUndo(id, prop, ov[prop]);
+  if (value === '' || value == null) delete ov[prop];
+  else ov[prop] = value;
+  applyOverrides(id);
+  refreshSel();
+}
+function undo() {
+  const u = undoStack.pop(); if (!u) return;
+  const ov = overrides[u.id];
+  if (ov) {
+    if (u.prev === undefined) delete ov[u.prop];
+    else ov[u.prop] = u.prev;
+    if (!Object.keys(ov).length) delete overrides[u.id];
+  }
+  applyOverrides(u.id);
+  if (selected === u.id) { refreshSel(); showProps(selected); }
+}
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  if (e.key === 'Escape' && selected) {
+    const p = registry[selected].node.parent;
+    if (p && registry[p.id]) select(p.id); else deselect();
+  }
+});
+
+/* ---------- properties panel ---------- */
+function rgbToHex(rgb) {
+  if (!rgb) return '#000000';
+  if (rgb.startsWith('#')) return rgb;
+  const m = rgb.match(/[\d.]+/g);
+  if (!m || m.length < 3) return '#000000';
+  return '#' + m.slice(0,3).map(v => (+v).toString(16).padStart(2,'0')).join('');
+}
+function cs(el, prop) { return getComputedStyle(el)[prop]; }
+function showProps(id) {
+  const noSel = document.getElementById('noSel');
+  const props = document.getElementById('props');
+  if (!id || !registry[id]) { noSel.style.display = 'block'; props.style.display = 'none'; return; }
+  noSel.style.display = 'none'; props.style.display = 'block';
+  const { el, node } = registry[id];
+  document.getElementById('propName').textContent = node.name;
+  const chain = [];
+  let p = node;
+  while (p) { chain.unshift(p.name); p = p.parent; }
+  document.getElementById('crumb').textContent = chain.join(' › ');
+
+  const ov = overrides[id] || {};
+  const F = document.getElementById('propFields');
+  F.innerHTML = '';
+  function group(title) {
+    const g = document.createElement('div'); g.className = 'propGroup';
+    g.innerHTML = '<div class="gtitle">'+title+'</div>'; F.appendChild(g); return g;
+  }
+  function row(g, label, input) {
+    const r = document.createElement('div'); r.className = 'prow';
+    const l = document.createElement('label'); l.textContent = label;
+    r.appendChild(l); r.appendChild(input); g.appendChild(r);
+  }
+  function colorInput(prop, cur) {
+    const i = document.createElement('input'); i.type = 'color'; i.value = rgbToHex(cur);
+    i.addEventListener('input', () => setProp(id, prop, i.value));
+    return i;
+  }
+  function numInput(prop, cur, unit, step) {
+    const i = document.createElement('input'); i.type = 'number'; i.step = step || 1;
+    i.value = parseFloat(cur) || 0;
+    i.addEventListener('input', () => setProp(id, prop, i.value + (unit || '')));
+    return i;
+  }
+  let g = group('Цвета');
+  row(g, 'Фон', colorInput('backgroundColor', cs(el,'backgroundColor')));
+  row(g, 'Текст', colorInput('color', cs(el,'color')));
+  g = group('Бордер');
+  row(g, 'Цвет бордера', colorInput('borderColor', cs(el,'borderTopColor')));
+  row(g, 'Толщина', numInput('borderWidth', cs(el,'borderTopWidth'), 'px'));
+  row(g, 'Радиус', numInput('borderRadius', cs(el,'borderTopLeftRadius'), 'px'));
+  g = group('Отступы (px)');
+  row(g, 'Внутри сверху', numInput('paddingTop', cs(el,'paddingTop'), 'px'));
+  row(g, 'Внутри снизу', numInput('paddingBottom', cs(el,'paddingBottom'), 'px'));
+  row(g, 'Внутри слева', numInput('paddingLeft', cs(el,'paddingLeft'), 'px'));
+  row(g, 'Внутри справа', numInput('paddingRight', cs(el,'paddingRight'), 'px'));
+  g = group('Текст и шрифт');
+  row(g, 'Размер шрифта', numInput('fontSize', cs(el,'fontSize'), 'px'));
+  const fw = document.createElement('select');
+  ['300','400','500','600','700','800'].forEach(w => {
+    const o = document.createElement('option'); o.value = w; o.textContent = w;
+    if (cs(el,'fontWeight') === w) o.selected = true; fw.appendChild(o);
+  });
+  fw.addEventListener('change', () => setProp(id, 'fontWeight', fw.value));
+  row(g, 'Насыщенность', fw);
+  if (node.text != null && !node.children.length) {
+    const t = document.createElement('input'); t.type = 'text';
+    t.value = ov._text != null ? ov._text : node.text;
+    t.addEventListener('input', () => setProp(id, '_text', t.value));
+    row(g, 'Текст', t);
+  }
+  g = group('Размер и положение');
+  row(g, 'Ширина', numInput('width', el.offsetWidth, 'px'));
+  row(g, 'Высота', numInput('height', el.offsetHeight, 'px'));
+  row(g, 'Сдвиг X', numInput('_tx', ov._tx || 0, ''));
+  row(g, 'Сдвиг Y', numInput('_ty', ov._ty || 0, ''));
+  const op = document.createElement('input'); op.type = 'range'; op.min = 0; op.max = 1; op.step = 0.05;
+  op.value = cs(el,'opacity');
+  op.addEventListener('input', () => setProp(id, 'opacity', op.value));
+  row(g, 'Прозрачность', op);
+}
+document.getElementById('parentBtn').addEventListener('click', () => {
+  if (!selected) return;
+  const p = registry[selected].node.parent;
+  if (p && registry[p.id]) select(p.id);
+});
+document.getElementById('resetEl').addEventListener('click', () => {
+  if (!selected) return;
+  delete overrides[selected];
+  render();
+});
+
+/* ---------- export ---------- */
+const PROP_LABELS = {
+  backgroundColor:'цвет фона', color:'цвет текста', borderColor:'цвет бордера',
+  borderWidth:'толщина бордера', borderRadius:'радиус углов',
+  paddingTop:'отступ внутри сверху', paddingBottom:'отступ внутри снизу',
+  paddingLeft:'отступ внутри слева', paddingRight:'отступ внутри справа',
+  fontSize:'размер шрифта', fontWeight:'насыщенность шрифта',
+  width:'ширина', height:'высота', opacity:'прозрачность',
+  _tx:'сдвиг X', _ty:'сдвиг Y', _text:'текст'
+};
+function buildExport() {
+  const byScreen = {};
+  for (const id in overrides) {
+    const info = nodeIndex[id]; if (!info) continue;
+    const ov = overrides[id];
+    const keys = Object.keys(ov); if (!keys.length) continue;
+    const scr = info.screen;
+    byScreen[scr] = byScreen[scr] || [];
+    const lines = keys.map(k => '    ' + (PROP_LABELS[k] || k) + ': ' + ov[k]);
+    byScreen[scr].push('  • ' + info.name + ' [' + id + ']\n' + lines.join('\n'));
+  }
+  let out = 'Изменения UI (конструктор → Flutter)\nТема: ' + (theme==='dark'?'тёмная':'светлая') + '\n';
+  const screens = Object.keys(byScreen);
+  if (!screens.length) return out + '\n(изменений нет)';
+  screens.forEach(s => { out += '\nЭкран: ' + s + '\n' + byScreen[s].join('\n') + '\n'; });
+  out += '\nПримечание: значения в px соответствуют логическим пикселям Flutter.\n';
+  return out;
+}
+document.getElementById('exportBtn').addEventListener('click', () => {
+  document.getElementById('exportText').value = buildExport();
+  document.getElementById('exportModal').style.display = 'flex';
+});
+document.getElementById('closeExport').addEventListener('click', () => {
+  document.getElementById('exportModal').style.display = 'none';
+});
+document.getElementById('copyExport').addEventListener('click', async () => {
+  const ta = document.getElementById('exportText');
+  try { await navigator.clipboard.writeText(ta.value); }
+  catch (_) { ta.select(); document.execCommand('copy'); }
+  const b = document.getElementById('copyExport');
+  b.textContent = 'Скопировано ✓';
+  setTimeout(() => b.textContent = 'Копировать', 1500);
+});
+
+/* ---------- toolbar ---------- */
+document.querySelectorAll('.scr').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.scr').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  currentScreen = b.dataset.scr;
+  document.getElementById('stepToggle').style.display = currentScreen === 'form' ? '' : 'none';
+  render();
+}));
+document.getElementById('stepToggle').addEventListener('click', () => {
+  formStep = formStep === 'details' ? 'type' : 'details';
+  document.getElementById('stepToggle').textContent = 'Шаг: ' + (formStep === 'details' ? 'детали' : 'выбор типа');
+  render();
+});
+document.getElementById('themeToggle').addEventListener('click', () => {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  document.getElementById('themeToggle').textContent = 'Тема: ' + (theme === 'dark' ? 'тёмная' : 'светлая');
+  render();
+});
+document.getElementById('undoBtn').addEventListener('click', undo);
+document.getElementById('resetAll').addEventListener('click', () => {
+  overrides = {}; undoStack = []; render();
+});
+
+render();
+</script>
