@@ -7,6 +7,7 @@ import 'package:aquarium_journal/database/app_database.dart';
 import 'package:aquarium_journal/screens/gh_titration_screen.dart';
 import 'package:aquarium_journal/screens/tabs/forms/test_form.dart';
 import 'package:aquarium_journal/services/test_visibility_service.dart';
+import 'package:aquarium_journal/widgets/form_helpers.dart';
 import 'package:aquarium_journal/widgets/wizard_form_sheet.dart';
 
 void main() {
@@ -91,9 +92,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // Область клавиатуры (подсказка 300) зарезервирована сразу:
-    // низ панели на 800 - 300 - 12 (зазор) = 488.
+    // низ окна на 800 - 300 - 16 (зазор) = 484; содержимое (ключ 'panel')
+    // выше на внутренний отступ панели 16 -> 468.
     final bottom = tester.getBottomLeft(find.byKey(const Key('panel'))).dy;
-    expect(bottom, moreOrLessEquals(488, epsilon: 1));
+    expect(bottom, moreOrLessEquals(468, epsilon: 1));
 
     // Клавиатура выезжает на зарезервированную высоту — окно на месте.
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
@@ -151,9 +153,10 @@ void main() {
     await tester.tap(find.text('открыть'));
     await tester.pumpAndSettle();
 
-    // Резерв 350 с первого кадра: низ панели 800 - 350 - 12 = 438.
+    // Резерв 350 с первого кадра: низ окна 800 - 350 - 16 = 434;
+    // содержимое выше на внутренний отступ панели 16 -> 418.
     final bottom = tester.getBottomLeft(find.byKey(const Key('panel'))).dy;
-    expect(bottom, moreOrLessEquals(438, epsilon: 1));
+    expect(bottom, moreOrLessEquals(418, epsilon: 1));
 
     // Реальная клавиатура той же высоты — окно не дёргается.
     tester.view.viewInsets = const FakeViewPadding(bottom: 350);
@@ -233,10 +236,15 @@ void main() {
     expect(find.text('Загрузка…'), findsNothing);
     expect(tester.testTextInput.isVisible, isTrue);
 
-    // Компактное поле и кнопки действий — в одной строке.
-    final fieldCenter = tester.getCenter(find.text('Результат'));
+    // Поле результата и кнопки действий — в одной строке,
+    // кнопки прижаты к правому краю окна (400 - 16 - 16 = 368).
+    final fieldCenter = tester.getCenter(find.byType(NumberFormField));
     final tubeCenter = tester.getCenter(find.byTooltip('Калькулятор теста'));
     expect((fieldCenter.dy - tubeCenter.dy).abs(), lessThan(8));
+    expect(
+      tester.getTopRight(find.byType(IconButton).last).dx,
+      moreOrLessEquals(368, epsilon: 1),
+    );
 
     // Нажатие на пробирку открывает калькулятор и убирает клавиатуру.
     await tester.tap(find.byTooltip('Калькулятор теста'));

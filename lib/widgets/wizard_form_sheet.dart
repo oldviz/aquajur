@@ -155,10 +155,10 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
       targetBottom = math.max(systemBottom, currentKeyboardBottom);
     }
 
-    // На шаге деталей панель стоит над клавиатурой с небольшим
-    // зазором, а не по центру свободной зоны — так окно ниже
-    // и ближе к полю ввода.
-    final bottomPadding = centered ? targetBottom + 12 : targetBottom;
+    // На шаге деталей панель стоит над клавиатурой с зазором,
+    // равным боковым и верхнему отступам окна (16), а не по центру
+    // свободной зоны — так окно ниже и ближе к полю ввода.
+    final bottomPadding = centered ? targetBottom + 16 : targetBottom;
 
     final availableHeight = math.max(
       220.0,
@@ -166,6 +166,9 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
     );
 
     final panel = Container(
+      // В режиме деталей — одинаковый внутренний отступ со всех
+      // сторон и одинаковое скругление всех углов.
+      padding: centered ? const EdgeInsets.all(16) : null,
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: centered

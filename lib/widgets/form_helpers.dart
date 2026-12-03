@@ -188,10 +188,6 @@ class NumberFormField extends StatefulWidget {
   final String? helperText;
   final bool decimal;
 
-  /// Компактное поле (~24 px вместо ~60): метка становится подсказкой,
-  /// уменьшены отступы и шрифт. Для плотных строк формы.
-  final bool compact;
-
   const NumberFormField({
     super.key,
     required this.controller,
@@ -199,7 +195,6 @@ class NumberFormField extends StatefulWidget {
     this.focusNode,
     this.helperText,
     this.decimal = true,
-    this.compact = false,
   });
 
   @override
@@ -244,15 +239,9 @@ class _NumberFormFieldState extends State<NumberFormField> {
         SmartNumberFormatter(allowDecimal: widget.decimal),
       ],
       textAlignVertical: TextAlignVertical.center,
-      style: widget.compact ? const TextStyle(fontSize: 14) : null,
       decoration: InputDecoration(
-        labelText: widget.compact ? null : widget.label,
-        hintText: widget.compact ? widget.label : null,
+        labelText: widget.label,
         helperText: widget.helperText,
-        isDense: widget.compact,
-        contentPadding: widget.compact
-            ? const EdgeInsets.symmetric(horizontal: 10, vertical: 4)
-            : null,
         border: const OutlineInputBorder(),
       ),
     );
