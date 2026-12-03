@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aquarium_journal/database/app_database.dart';
 import 'package:aquarium_journal/screens/gh_titration_screen.dart';
 import 'package:aquarium_journal/screens/tabs/forms/fertilizer_form.dart';
+import 'package:aquarium_journal/screens/tabs/forms/maintenance_form.dart';
 import 'package:aquarium_journal/screens/tabs/forms/note_form.dart';
 import 'package:aquarium_journal/screens/tabs/forms/test_form.dart';
 import 'package:aquarium_journal/services/test_visibility_service.dart';
@@ -475,6 +476,81 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Дозировка (мг/л)'), findsOneWidget);
+    expect(find.text('Всего'), findsOneWidget);
     expect(find.byTooltip('Закрыть'), findsOneWidget);
+
+    // Оба поля — в одной строке (верхние края совпадают).
+    final fields = find.byType(NumberFormField);
+    expect(fields, findsNWidgets(2));
+    expect(
+      tester.getTopLeft(fields.at(0)).dy,
+      moreOrLessEquals(tester.getTopLeft(fields.at(1)).dy, epsilon: 1),
+    );
+  });
+
+  testWidgets('обслуживание: подмена с полем, сифонка без поля, кнопки в строке',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final aquariumId = await db.createAquarium(
+      name: 'Тестовый',
+      volume: 100,
+      l: 80,
+      w: 35,
+      h: 45,
+      glassThicknessMm: 8,
+      airGapCm: 2,
+      substrateHeightCm: 5,
+      substrateDisplacementFactor: 0.65,
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Center(
+          child: ElevatedButton(
+            onPressed: () => showWizardFormSheet<DateTime?>(
+              context,
+              (_, wizard) => MaintenanceForm(
+                db: db,
+                aquariumId: aquariumId,
+                wizard: wizard,
+              ),
+              centerDetails: true,
+            ),
+            child: const Text('открыть'),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.tap(find.text('открыть'));
+    await tester.pumpAndSettle();
+    expect(find.text('Выберите тип обслуживания'), findsOneWidget);
+
+    // Подмена: поле ввода и кнопки — в одной строке.
+    await tester.tap(find.text('Подмена'));
+    await tester.pumpAndSettle();
+    expect(find.text('Объём подмены (л)'), findsOneWidget);
+    expect(
+      (tester.getTopLeft(find.byType(NumberFormField)).dy -
+              tester.getTopLeft(find.byTooltip('Сохранить')).dy)
+          .abs(),
+      lessThan(20),
+    );
+
+    // Карандаш → список → сифонка: та же строка, но без поля ввода.
+    await tester.tap(find.byTooltip('Изменить тип'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Сифонка грунта'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NumberFormField), findsNothing);
+    expect(find.byTooltip('Сохранить'), findsOneWidget);
+    expect(find.text('Сифонка грунта'), findsOneWidget);
   });
 }

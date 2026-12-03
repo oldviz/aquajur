@@ -176,20 +176,34 @@ class _MaintenanceFormState extends State<MaintenanceForm> {
     return SingleChildScrollView(
       child: FormBody(
         children: [
+          // Название типа — отдельной строкой, как в окне тестов.
+          Text(
+            _type,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: colorScheme.onSurface,
+            ),
+          ),
+          // Поле ввода (если есть у типа) и кнопки действий —
+          // в одной строке, кнопки справа, как в окне тестов.
+          // Типы без ввода (сифонка, фильтр) — та же строка,
+          // только без числового поля.
           Row(
             children: [
-              Expanded(
-                child: Text(
-                  _type,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
+              if (_showAmountField)
+                Expanded(
+                  child: NumberFormField(
+                    controller: _amount,
+                    focusNode: _amountFocus,
+                    label: 'Объём подмены (л)',
+                    decimal: false, // Целые числа для объема подмены
                   ),
-                ),
-              ),
+                )
+              else
+                const Spacer(),
               IconButton(
                 onPressed: _goToTypeStep,
                 tooltip: 'Изменить тип',
@@ -208,18 +222,6 @@ class _MaintenanceFormState extends State<MaintenanceForm> {
               ),
             ],
           ),
-          if (_showAmountField)
-            NumberFormField(
-              controller: _amount,
-              focusNode: _amountFocus,
-              label: 'Объём подмены (л)',
-              decimal: false, // Целые числа для объема подмены
-            )
-          else
-            Text(
-              'Дополнительные числовые поля для этого типа не требуются.',
-              style: TextStyle(color: colorScheme.onSurfaceVariant),
-            ),
           FormDateTimeField(
             label: 'Дата',
             value: _date,

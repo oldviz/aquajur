@@ -343,18 +343,29 @@ class _FertilizerFormState extends State<FertilizerForm> {
               ),
             ],
           ),
-          NumberFormField(
-            controller: _dosage,
-            focusNode: _dosageFocus,
-            label: 'Дозировка (мг/л)',
-            decimal: true,
-          ),
-          NumberFormField(
-            controller: _total,
-            focusNode: _totalFocus,
-            label: 'Всего внесено (мг или мл)',
-            helperText: 'Объём аквариума: ${widget.aquariumVolume} л',
-            decimal: true,
+          // Дозировка и «Всего» — в одной строке, метки на бордюре.
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: NumberFormField(
+                  controller: _dosage,
+                  focusNode: _dosageFocus,
+                  label: 'Дозировка (мг/л)',
+                  decimal: true,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: NumberFormField(
+                  controller: _total,
+                  focusNode: _totalFocus,
+                  label: 'Всего',
+                  helperText: 'Объём аквариума: ${widget.aquariumVolume} л',
+                  decimal: true,
+                ),
+              ),
+            ],
           ),
           FormDateTimeField(
             label: 'Дата',
