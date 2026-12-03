@@ -68,7 +68,11 @@ class _UheColorComparisonScreenState extends State<UheColorComparisonScreen> {
   static int? _cachedTurns;
   static bool? _cachedSwapped;
 
-  double _sliderValue = 50;
+  /// Значение ползунка — notifier, а не setState: при перетаскивании
+  /// перестраиваются только круг, результат и сам ползунок, а не весь
+  /// экран, иначе ползунок отстаёт от пальца.
+  final ValueNotifier<double> _sliderValue = ValueNotifier<double>(50);
+
   PhRange _phRange = PhRange.ph5;
 
   /// Монотонный счётчик поворотов: раскладка — остаток от деления на 4,
@@ -103,6 +107,12 @@ class _UheColorComparisonScreenState extends State<UheColorComparisonScreen> {
     } else {
       _loadLayout();
     }
+  }
+
+  @override
+  void dispose() {
+    _sliderValue.dispose();
+    super.dispose();
   }
 
   Future<void> _loadPhRange() async {
@@ -164,16 +174,13 @@ class _UheColorComparisonScreenState extends State<UheColorComparisonScreen> {
     final isTurbidity = config?.turbidity ?? false;
     final unit = config?.unit ?? 'мг/л';
     final layout = _layout;
+    final engineKey = _engineKey;
+    final amoled = screenProfile.isAmoled;
 
-    // Пересчёт прямо в build: при смене диапазона pH или профиля экрана
-    // цвет и результат обновляются сразу.
-    final calculation = UheEngine.getResult(
-      _engineKey,
-      _sliderValue.round(),
-      amoled: screenProfile.isAmoled,
-    );
+    ({Color color, double value, double opacity}) calc(double v) =>
+        UheEngine.getResult(engineKey, v.round(), amoled: amoled);
 
-    // Цветные круги симметричны — их можно собрать один раз.
+    // Белый круг не зависит от ползунка — собирается один раз.
     final whiteCircle = Container(
       width: _CuvettePair.circleSize,
       height: _CuvettePair.circleSize,
@@ -181,18 +188,6 @@ class _UheColorComparisonScreenState extends State<UheColorComparisonScreen> {
         shape: BoxShape.circle,
         color: Colors.white,
         border: Border.all(color: theme.dividerColor, width: 1),
-      ),
-    );
-    final coloredCircle = Container(
-      width: _CuvettePair.circleSize,
-      height: _CuvettePair.circleSize,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: calculation.color,
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.3),
-          width: 1,
-        ),
       ),
     );
 
@@ -322,27 +317,51 @@ class _UheColorComparisonScreenState extends State<UheColorComparisonScreen> {
                             BoxConstraints(minHeight: constraints.maxHeight),
                         child: Center(
                           child: _layoutReady
-                              ? _CuvettePair(
-                                  turns: _turns,
-                                  swapped: _swapped,
-                                  duration: _rotateDuration,
-                                  curve: _rotateCurve,
-                                  // Крест компенсирует поворот пары и всегда
-                                  // остаётся прямым «+», как в оригинале UHE.
-                                  reagentBuilder: (counterAngle) => isTurbidity
-                                      ? _CrossedWhiteCircle(
-                                          radius: _CuvettePair.circleSize / 2,
-                                          crossOpacity: 1.0,
-                                          contentAngle: counterAngle,
-                                        )
-                                      : whiteCircle,
-                                  solutionBuilder: (counterAngle) => isTurbidity
-                                      ? _CrossedWhiteCircle(
-                                          radius: _CuvettePair.circleSize / 2,
-                                          crossOpacity: calculation.opacity,
-                                          contentAngle: counterAngle,
-                                        )
-                                      : coloredCircle,
+                              ? RepaintBoundary(
+                                  child: _CuvettePair(
+                                    turns: _turns,
+                                    swapped: _swapped,
+                                    duration: _rotateDuration,
+                                    curve: _rotateCurve,
+                                    // Крест компенсирует поворот пары и всегда
+                                    // остаётся прямым «+», как в оригинале UHE.
+                                    reagentBuilder: (counterAngle) => isTurbidity
+                                        ? _CrossedWhiteCircle(
+                                            radius: _CuvettePair.circleSize / 2,
+                                            crossOpacity: 1.0,
+                                            contentAngle: counterAngle,
+                                          )
+                                        : whiteCircle,
+                                    solutionBuilder: (counterAngle) =>
+                                        ValueListenableBuilder<double>(
+                                      valueListenable: _sliderValue,
+                                      builder: (context, v, _) {
+                                        final c = calc(v);
+                                        return isTurbidity
+                                            ? _CrossedWhiteCircle(
+                                                radius:
+                                                    _CuvettePair.circleSize / 2,
+                                                crossOpacity: c.opacity,
+                                                contentAngle: counterAngle,
+                                              )
+                                            : Container(
+                                                width:
+                                                    _CuvettePair.circleSize,
+                                                height:
+                                                    _CuvettePair.circleSize,
+                                                decoration: BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  color: c.color,
+                                                  border: Border.all(
+                                                    color: cs.outlineVariant
+                                                        .withValues(alpha: 0.3),
+                                                    width: 1,
+                                                  ),
+                                                ),
+                                              );
+                                      },
+                                    ),
+                                  ),
                                 )
                               : const FittedBox(
                                   fit: BoxFit.scaleDown,
@@ -364,34 +383,43 @@ class _UheColorComparisonScreenState extends State<UheColorComparisonScreen> {
             // одном и том же месте, независимо от раскладки кювет.
             // ==========================================================
             const SizedBox(height: 8),
-            Slider(
-              value: _sliderValue,
-              min: 0,
-              max: 100,
-              divisions: 100,
-              label: calculation.value.toStringAsFixed(2),
-              onChanged: (v) => setState(() => _sliderValue = v),
+            ValueListenableBuilder<double>(
+              valueListenable: _sliderValue,
+              builder: (context, v, _) => Slider(
+                value: v,
+                min: 0,
+                max: 100,
+                divisions: 100,
+                label: calc(v).value.toStringAsFixed(2),
+                onChanged: (v) => _sliderValue.value = v,
+              ),
             ),
             const SizedBox(height: 4),
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              decoration: BoxDecoration(
-                border: Border.all(color: cs.primary),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                '${calculation.value.toStringAsFixed(2)} $unit',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: cs.primary,
+            RepaintBoundary(
+              child: ValueListenableBuilder<double>(
+                valueListenable: _sliderValue,
+                builder: (context, v, _) => Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: cs.primary),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${calc(v).value.toStringAsFixed(2)} $unit',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: cs.primary,
+                    ),
+                  ),
                 ),
               ),
             ),
             const SizedBox(height: 12),
             ElevatedButton.icon(
-              onPressed: () => Navigator.pop(context, calculation.value),
+              onPressed: () =>
+                  Navigator.pop(context, calc(_sliderValue.value).value),
               icon: const Icon(Icons.check),
               label: const Text('ГОТОВО'),
               style: ElevatedButton.styleFrom(
@@ -407,11 +435,11 @@ class _UheColorComparisonScreenState extends State<UheColorComparisonScreen> {
 
 /// Пара кювет, которая плавно вращается целиком.
 ///
-/// Базовая раскладка всегда горизонтальная: реактив слева, вода справа
-/// (или наоборот при `swapped`), подписи под кругами. Весь блок
-/// поворачивается на `turns × 90°`, поэтому подписи автоматически
-/// оказываются сбоку и повёрнутыми, а кюветы меняются местами
-/// по часовой стрелке.
+/// Базовая раскладка всегда горизонтальная: реактив слева, вода справа,
+/// подписи под кругами. При `swapped` кюветы плавно проезжают сквозь
+/// друг друга и занимают слоты соседа. Весь блок поворачивается на
+/// `turns × 90°`, поэтому подписи автоматически оказываются сбоку
+/// и повёрнутыми, а кюветы меняются местами по часовой стрелке.
 ///
 /// Габаритный бокс пересчитывается каждый кадр по формуле повёрнутого
 /// прямоугольника — контент никогда не выходит за границы и не режется.
@@ -479,53 +507,66 @@ class _CuvettePair extends StatelessWidget {
         final angle = value * 2 * math.pi;
         final counterAngle = -angle;
 
-        final reagentStation =
-            _station(theme, reagentBuilder(counterAngle), 'Реактив');
-        final solutionStation =
-            _station(theme, solutionBuilder(counterAngle), 'Вода');
-
-        final base = SizedBox(
-          width: baseWidth,
-          height: baseHeight,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: swapped
-                ? [
-                    solutionStation,
-                    const SizedBox(width: gap),
-                    reagentStation,
-                  ]
-                : [
-                    reagentStation,
-                    const SizedBox(width: gap),
-                    solutionStation,
-                  ],
+        // Перестановка: кюветы плавно проезжают сквозь друг друга.
+        // begin == end — сохранённая перестановка применяется мгновенно.
+        return TweenAnimationBuilder<double>(
+          tween: Tween<double>(
+            begin: swapped ? 1.0 : 0.0,
+            end: swapped ? 1.0 : 0.0,
           ),
-        );
+          duration: duration,
+          curve: curve,
+          builder: (context, swapT, _) {
+            // Расстояние между центрами кювет: каждая смещается
+            // ровно в слот соседа, оставаясь в габаритах пары.
+            final shift = (circleSize + gap) * swapT;
 
-        // Габарит повёрнутого прямоугольника — чтобы поворот шёл плавно
-        // и без обрезки на промежуточных углах.
-        final c = math.cos(angle).abs();
-        final s = math.sin(angle).abs();
-        final boxWidth = baseWidth * c + baseHeight * s;
-        final boxHeight = baseWidth * s + baseHeight * c;
+            final base = SizedBox(
+              width: baseWidth,
+              height: baseHeight,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Transform.translate(
+                    offset: Offset(shift, 0),
+                    child:
+                        _station(theme, reagentBuilder(counterAngle), 'Реактив'),
+                  ),
+                  const SizedBox(width: gap),
+                  Transform.translate(
+                    offset: Offset(-shift, 0),
+                    child:
+                        _station(theme, solutionBuilder(counterAngle), 'Вода'),
+                  ),
+                ],
+              ),
+            );
 
-        return FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.center,
-          child: SizedBox(
-            width: boxWidth,
-            height: boxHeight,
-            child: OverflowBox(
+            // Габарит повёрнутого прямоугольника — чтобы поворот шёл
+            // плавно и без обрезки на промежуточных углах.
+            final c = math.cos(angle).abs();
+            final s = math.sin(angle).abs();
+            final boxWidth = baseWidth * c + baseHeight * s;
+            final boxHeight = baseWidth * s + baseHeight * c;
+
+            return FittedBox(
+              fit: BoxFit.scaleDown,
               alignment: Alignment.center,
-              minWidth: baseWidth,
-              maxWidth: baseWidth,
-              minHeight: baseHeight,
-              maxHeight: baseHeight,
-              child: Transform.rotate(angle: angle, child: base),
-            ),
-          ),
+              child: SizedBox(
+                width: boxWidth,
+                height: boxHeight,
+                child: OverflowBox(
+                  alignment: Alignment.center,
+                  minWidth: baseWidth,
+                  maxWidth: baseWidth,
+                  minHeight: baseHeight,
+                  maxHeight: baseHeight,
+                  child: Transform.rotate(angle: angle, child: base),
+                ),
+              ),
+            );
+          },
         );
       },
     );

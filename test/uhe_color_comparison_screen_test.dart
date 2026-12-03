@@ -28,12 +28,14 @@ void main() {
     displayName: 'Нитраты',
   );
 
-  /// cos/sin угла поворота пары кювет (Transform вокруг подписи «Реактив»).
+  /// cos/sin угла поворота пары кювет: первый Transform-потомок
+  /// OverflowBox — это Transform.rotate всей пары (ближе к корню
+  /// находится только Transform эффекта растяжения прокрутки).
   ({double cos, double sin}) pairRotation(WidgetTester tester) {
     final transform = tester.widget<Transform>(
       find
-          .ancestor(
-            of: find.text('Реактив'),
+          .descendant(
+            of: find.byType(OverflowBox),
             matching: find.byType(Transform),
           )
           .first,
@@ -114,19 +116,27 @@ void main() {
     expect(end.sin, moreOrLessEquals(1));
   });
 
-  testWidgets('«Переставить» меняет кюветы местами и сохраняет настройку',
+  testWidgets('«Переставить» анимированно меняет кюветы местами',
       (tester) async {
     await tester.pumpWidget(wrap(screen));
     await tester.pump();
 
-    expect(
-      tester.getCenter(find.text('Реактив')).dx,
-      lessThan(tester.getCenter(find.text('Вода')).dx),
-    );
+    final reagentX0 = tester.getCenter(find.text('Реактив')).dx;
+    final waterX0 = tester.getCenter(find.text('Вода')).dx;
+    expect(reagentX0, lessThan(waterX0));
 
     await tester.tap(find.text('Переставить'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
+    // Анимация в процессе: кюветы едут навстречу друг другу.
+    final reagentXMid = tester.getCenter(find.text('Реактив')).dx;
+    final waterXMid = tester.getCenter(find.text('Вода')).dx;
+    expect(reagentXMid, greaterThan(reagentX0));
+    expect(waterXMid, lessThan(waterX0));
+    expect(reagentXMid, lessThan(waterXMid));
+
+    await tester.pumpAndSettle();
     expect(
       tester.getCenter(find.text('Реактив')).dx,
       greaterThan(tester.getCenter(find.text('Вода')).dx),
@@ -137,11 +147,67 @@ void main() {
 
     // Повторное нажатие возвращает исходный порядок.
     await tester.tap(find.text('Переставить'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(
       tester.getCenter(find.text('Реактив')).dx,
       lessThan(tester.getCenter(find.text('Вода')).dx),
     );
     expect(prefs.getBool('uhe_circle_swapped'), isFalse);
+  });
+
+  testWidgets('сохранённая перестановка применяется сразу, без анимации',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'uhe_circle_swapped': true});
+    await tester.pumpWidget(wrap(screen));
+    await tester.pump();
+
+    final reagentX = tester.getCenter(find.text('Реактив')).dx;
+    final waterX = tester.getCenter(find.text('Вода')).dx;
+    expect(reagentX, greaterThan(waterX));
+
+    // Если бы шёл анимационный «довод», позиции менялись бы между кадрами.
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getCenter(find.text('Реактив')).dx, reagentX);
+    expect(tester.getCenter(find.text('Вода')).dx, waterX);
+  });
+
+  testWidgets('ползунок обновляет результат', (tester) async {
+    await tester.pumpWidget(wrap(screen));
+    await tester.pump();
+
+    // NO3, позиция 50 -> 40.00 мг/л.
+    expect(find.text('40.00 мг/л'), findsOneWidget);
+
+    await tester.drag(find.byType(Slider), const Offset(1000, 0));
+    await tester.pumpAndSettle();
+
+    // Позиция 100 -> 150.00 мг/л.
+    expect(find.text('150.00 мг/л'), findsOneWidget);
+  });
+
+  testWidgets('ГОТОВО возвращает текущее значение ползунка', (tester) async {
+    double? result;
+    await tester.pumpWidget(wrap(Builder(
+      builder: (context) => TextButton(
+        onPressed: () async {
+          result = await Navigator.push<double>(
+            context,
+            MaterialPageRoute(builder: (_) => screen),
+          );
+        },
+        child: const Text('открыть'),
+      ),
+    )));
+
+    await tester.tap(find.text('открыть'));
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(Slider), const Offset(1000, 0));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('ГОТОВО'));
+    await tester.pumpAndSettle();
+
+    expect(result, 150.0);
   });
 }
