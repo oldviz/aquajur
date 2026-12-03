@@ -167,13 +167,24 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
 
     final panel = Container(
       // В режиме деталей — одинаковый внутренний отступ со всех
-      // сторон и одинаковое скругление всех углов.
+      // сторон, скругление как у полей ввода и тонкий бордер
+      // чуть темнее фона панели.
       padding: centered ? const EdgeInsets.all(16) : null,
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: centered
-            ? BorderRadius.circular(16)
+            ? BorderRadius.circular(4)
             : const BorderRadius.vertical(top: Radius.circular(16)),
+        border: centered
+            ? Border.all(
+                color: Color.lerp(
+                  colorScheme.surface,
+                  colorScheme.onSurface,
+                  0.12,
+                )!,
+                width: 3,
+              )
+            : null,
       ),
       child: widget.child,
     );

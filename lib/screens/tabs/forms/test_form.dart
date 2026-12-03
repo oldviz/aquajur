@@ -301,6 +301,7 @@ class _TestFormState extends State<TestForm> {
               Expanded(
                 child: TypeDropdownItem(
                   label: _typeName ?? 'Загрузка…',
+                  codeWidth: null,
                 ),
               ),
               // Малозаметный крестик закрытия окна: цвет посередине

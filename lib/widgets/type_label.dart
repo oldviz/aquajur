@@ -6,7 +6,11 @@ import '../core/catalog.dart';
 /// `КОД   Название`
 class TypeDropdownItem extends StatelessWidget {
   final String label;
-  final double codeWidth;
+
+  /// Фиксированная ширина колонки кода (выровненные колонки списка).
+  /// null — код занимает естественную ширину, отступ до названия
+  /// примерно в один символ.
+  final double? codeWidth;
 
   const TypeDropdownItem({
     super.key,
@@ -39,20 +43,24 @@ class TypeDropdownItem extends StatelessWidget {
       );
     }
 
+    final codeText = Text(
+      parts.code,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: colorScheme.primary,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+
     return Row(
       children: [
-        SizedBox(
-          width: codeWidth,
-          child: Text(
-            parts.code,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: colorScheme.primary, // ИСПРАВЛЕНО
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
+        if (codeWidth != null)
+          SizedBox(width: codeWidth, child: codeText)
+        else ...[
+          codeText,
+          const SizedBox(width: 8),
+        ],
         Expanded(
           child: Text(
             parts.name,

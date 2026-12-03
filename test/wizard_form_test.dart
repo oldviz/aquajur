@@ -93,9 +93,9 @@ void main() {
 
     // Область клавиатуры (подсказка 300) зарезервирована сразу:
     // низ окна на 800 - 300 - 16 (зазор) = 484; содержимое (ключ 'panel')
-    // выше на внутренний отступ панели 16 -> 468.
+    // выше на внутренний отступ панели 16 + бордер 3 -> 465.
     final bottom = tester.getBottomLeft(find.byKey(const Key('panel'))).dy;
-    expect(bottom, moreOrLessEquals(468, epsilon: 1));
+    expect(bottom, moreOrLessEquals(465, epsilon: 1));
 
     // Клавиатура выезжает на зарезервированную высоту — окно на месте.
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
@@ -154,9 +154,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // Резерв 350 с первого кадра: низ окна 800 - 350 - 16 = 434;
-    // содержимое выше на внутренний отступ панели 16 -> 418.
+    // содержимое выше на внутренний отступ панели 16 + бордер 3 -> 415.
     final bottom = tester.getBottomLeft(find.byKey(const Key('panel'))).dy;
-    expect(bottom, moreOrLessEquals(418, epsilon: 1));
+    expect(bottom, moreOrLessEquals(415, epsilon: 1));
 
     // Реальная клавиатура той же высоты — окно не дёргается.
     tester.view.viewInsets = const FakeViewPadding(bottom: 350);
@@ -237,18 +237,18 @@ void main() {
     expect(tester.testTextInput.isVisible, isTrue);
 
     // Поле результата и кнопки действий — в одной строке,
-    // кнопки прижаты к правому краю окна (400 - 16 - 16 = 368),
-    // поле занимает всю свободную ширину до кнопок (368 - 3*48 = 224).
+    // кнопки прижаты к правому краю контента (400 - 16 - 16 - 3 = 365),
+    // поле занимает всю свободную ширину до кнопок (365 - 3*48 = 221).
     final fieldCenter = tester.getCenter(find.byType(NumberFormField));
     final tubeCenter = tester.getCenter(find.byTooltip('Калькулятор теста'));
     expect((fieldCenter.dy - tubeCenter.dy).abs(), lessThan(8));
     expect(
       tester.getTopRight(find.byType(IconButton).last).dx,
-      moreOrLessEquals(368, epsilon: 1),
+      moreOrLessEquals(365, epsilon: 1),
     );
     expect(
       tester.getTopRight(find.byType(NumberFormField)).dx,
-      moreOrLessEquals(224, epsilon: 1),
+      moreOrLessEquals(221, epsilon: 1),
     );
 
     // Нажатие на пробирку открывает калькулятор и убирает клавиатуру.
