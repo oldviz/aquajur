@@ -296,33 +296,12 @@ class _TestFormState extends State<TestForm> {
       padding: EdgeInsets.zero,
       child: FormBody(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TypeDropdownItem(
-                  label: _typeName ?? 'Загрузка…',
-                  codeWidth: null,
-                ),
-              ),
-              // Малозаметный крестик закрытия окна: цвет посередине
-              // между основным и фоном панели.
-              IconButton(
-                onPressed: () => Navigator.pop(context),
-                tooltip: 'Закрыть',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                padding: const EdgeInsets.all(4),
-                icon: Icon(
-                  Icons.close,
-                  size: 20,
-                  color: Color.lerp(
-                    colorScheme.onSurfaceVariant,
-                    colorScheme.surface,
-                    0.5,
-                  ),
-                ),
-              ),
-            ],
+          // Крестик закрытия живёт на углу панели (wizard_form_sheet),
+          // поэтому строка названия — высотой с текст, и верхний
+          // отступ окна равен нижнему.
+          TypeDropdownItem(
+            label: _typeName ?? 'Загрузка…',
+            codeWidth: null,
           ),
           // Поле результата занимает всю свободную ширину до кнопок.
           Row(

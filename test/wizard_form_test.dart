@@ -267,8 +267,11 @@ void main() {
     expect(find.text('Результат'), findsOneWidget);
     expect(tester.testTextInput.isVisible, isTrue);
 
-    // Крестик сверху справа закрывает окно.
-    await tester.tap(find.byTooltip('Закрыть'));
+    // Круглый крестик на правом верхнем углу закрывает окно.
+    // Центр круга — ровно на углу панели, тапаем по внутренней
+    // четверти круга.
+    final badgeCenter = tester.getCenter(find.byTooltip('Закрыть'));
+    await tester.tapAt(badgeCenter - const Offset(8, -8));
     await tester.pumpAndSettle();
     expect(find.byType(NumberFormField), findsNothing);
   });

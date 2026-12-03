@@ -165,7 +165,13 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
       mq.size.height - mq.viewPadding.top - bottomPadding - 16,
     );
 
-    final panel = Container(
+    final borderColor = Color.lerp(
+      colorScheme.surface,
+      Colors.black,
+      0.3,
+    )!;
+
+    final panelBox = Container(
       // В режиме деталей — одинаковый внутренний отступ со всех
       // сторон, скругление как у полей ввода и тонкий бордер
       // чуть темнее фона панели.
@@ -173,21 +179,56 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: centered
-            ? BorderRadius.circular(4)
+            ? BorderRadius.circular(8)
             : const BorderRadius.vertical(top: Radius.circular(16)),
         border: centered
-            ? Border.all(
-                color: Color.lerp(
-                  colorScheme.surface,
-                  colorScheme.onSurface,
-                  0.12,
-                )!,
-                width: 3,
-              )
+            ? Border.all(color: borderColor, width: 2)
             : null,
       ),
       child: widget.child,
     );
+
+    // Крестик закрытия — круглая накладка на правый верхний угол
+    // панели: центр круга ровно на углу. Внешняя половина круга
+    // попадает в фоновую область, тап по которой тоже закрывает окно.
+    final panel = centered
+        ? Stack(
+            clipBehavior: Clip.none,
+            children: [
+              panelBox,
+              Positioned(
+                top: -16,
+                right: -16,
+                child: Tooltip(
+                  message: 'Закрыть',
+                  child: Material(
+                    color: colorScheme.surface,
+                    shape: CircleBorder(
+                      side: BorderSide(color: borderColor, width: 2),
+                    ),
+                    child: InkWell(
+                      onTap: () => Navigator.of(context).pop(),
+                      customBorder: const CircleBorder(),
+                      child: SizedBox(
+                        width: 32,
+                        height: 32,
+                        child: Icon(
+                          Icons.close,
+                          size: 20,
+                          color: Color.lerp(
+                            colorScheme.onSurfaceVariant,
+                            colorScheme.surface,
+                            0.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          )
+        : panelBox;
 
     // Бокс полной высоты: маршрут шторки прижимает его к низу экрана,
     // а панель внутри прижата к низу области над зарезервированной
