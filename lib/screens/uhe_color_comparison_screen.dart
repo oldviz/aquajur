@@ -42,6 +42,12 @@ class UheColorComparisonScreen extends StatefulWidget {
     required this.displayName,
   });
 
+  @visibleForTesting
+  static void resetLayoutCache() {
+    _UheColorComparisonScreenState._cachedTurns = null;
+    _UheColorComparisonScreenState._cachedSwapped = null;
+  }
+
   @override
   State<UheColorComparisonScreen> createState() =>
       _UheColorComparisonScreenState();
@@ -49,11 +55,18 @@ class UheColorComparisonScreen extends StatefulWidget {
 
 class _UheColorComparisonScreenState extends State<UheColorComparisonScreen> {
   static const _layoutPrefsKey = 'uhe_circle_layout';
+  static const _swappedPrefsKey = 'uhe_circle_swapped';
 
   /// Длительность поворота пары и докрутки иконки — одинаковая,
   /// чтобы кнопка и кюветы двигались синхронно.
   static const _rotateDuration = Duration(milliseconds: 420);
   static const _rotateCurve = Curves.easeInOutCubic;
+
+  /// Кеш сохранённой раскладки в памяти: при повторном входе на экран
+  /// кюветы встают на нужное место уже в первом кадре, не дожидаясь
+  /// асинхронного чтения SharedPreferences.
+  static int? _cachedTurns;
+  static bool? _cachedSwapped;
 
   double _sliderValue = 50;
   PhRange _phRange = PhRange.ph5;
@@ -62,11 +75,16 @@ class _UheColorComparisonScreenState extends State<UheColorComparisonScreen> {
   /// а угол крутится непрерывно, без скачка на четвёртом шаге.
   int _turns = 0;
 
-  /// Пока сохранённая раскладка не прочитана, поворот не анимируется:
-  /// стартовое положение применяется мгновенно, без «прокрутки» при входе.
+  /// Кюветы поменяны местами: реактив справа (в базовой раскладке).
+  bool _swapped = false;
+
+  /// Пока сохранённая раскладка не прочитана, пара не рисуется вовсе:
+  /// иначе кюветы сначала появляются в положении по умолчанию,
+  /// а затем «дёргаются» в сохранённое.
   bool _layoutReady = false;
 
-  _PairLayout get _layout => _PairLayout.values[_turns % 4];
+  _PairLayout get _layout =>
+      _PairLayout.values[(_turns + (_swapped ? 2 : 0)) % 4];
 
   bool get _isPh => PhRanges.isPhKey(widget.testName);
 
@@ -77,7 +95,14 @@ class _UheColorComparisonScreenState extends State<UheColorComparisonScreen> {
   void initState() {
     super.initState();
     if (_isPh) _loadPhRange();
-    _loadLayout();
+    final cachedTurns = _cachedTurns;
+    if (cachedTurns != null) {
+      _turns = cachedTurns;
+      _swapped = _cachedSwapped ?? false;
+      _layoutReady = true;
+    } else {
+      _loadLayout();
+    }
   }
 
   Future<void> _loadPhRange() async {
@@ -93,24 +118,39 @@ class _UheColorComparisonScreenState extends State<UheColorComparisonScreen> {
 
   Future<void> _loadLayout() async {
     var stored = 0;
+    var swapped = false;
     try {
       final prefs = await SharedPreferences.getInstance();
       stored = (prefs.getInt(_layoutPrefsKey) ?? 0) % 4;
+      swapped = prefs.getBool(_swappedPrefsKey) ?? false;
     } catch (_) {
       // Настройка не критична — останется раскладка по умолчанию.
     }
+    _cachedTurns = stored;
+    _cachedSwapped = swapped;
     if (!mounted) return;
     setState(() {
       _turns = stored;
+      _swapped = swapped;
       _layoutReady = true;
     });
   }
 
   Future<void> _rotateLayout() async {
     setState(() => _turns++);
+    _cachedTurns = _turns % 4;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_layoutPrefsKey, _turns % 4);
+    } catch (_) {}
+  }
+
+  Future<void> _swapCuvettes() async {
+    setState(() => _swapped = !_swapped);
+    _cachedSwapped = _swapped;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_swappedPrefsKey, _swapped);
     } catch (_) {}
   }
 
@@ -221,12 +261,40 @@ class _UheColorComparisonScreenState extends State<UheColorComparisonScreen> {
             ),
             const SizedBox(height: 10),
             Center(
-              child: _RotateCuvettesButton(
-                turns: _turns,
-                currentLayout: layout.label,
-                duration: _rotateDuration,
-                curve: _rotateCurve,
-                onTap: _rotateLayout,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _PairActionButton(
+                    icon: AnimatedRotation(
+                      turns: _turns * 0.25,
+                      duration: _rotateDuration,
+                      curve: _rotateCurve,
+                      child: Icon(
+                        Icons.rotate_right,
+                        size: 18,
+                        color: cs.primary,
+                      ),
+                    ),
+                    label: 'Повернуть',
+                    tooltip:
+                        'Повернуть по часовой стрелке\nСейчас: ${layout.label}',
+                    semanticsLabel:
+                        'Повернуть кюветы по часовой стрелке, сейчас ${layout.label}',
+                    onTap: _rotateLayout,
+                  ),
+                  const SizedBox(width: 10),
+                  _PairActionButton(
+                    icon: Icon(
+                      Icons.swap_horiz,
+                      size: 18,
+                      color: cs.primary,
+                    ),
+                    label: 'Переставить',
+                    tooltip: 'Поменять кюветы местами',
+                    semanticsLabel: 'Переставить кюветы местами',
+                    onTap: _swapCuvettes,
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
@@ -253,28 +321,36 @@ class _UheColorComparisonScreenState extends State<UheColorComparisonScreen> {
                         constraints:
                             BoxConstraints(minHeight: constraints.maxHeight),
                         child: Center(
-                          child: _CuvettePair(
-                            turns: _turns,
-                            animate: _layoutReady,
-                            duration: _rotateDuration,
-                            curve: _rotateCurve,
-                            // Крест компенсирует поворот пары и всегда
-                            // остаётся прямым «+», как в оригинале UHE.
-                            reagentBuilder: (counterAngle) => isTurbidity
-                                ? _CrossedWhiteCircle(
-                                    radius: _CuvettePair.circleSize / 2,
-                                    crossOpacity: 1.0,
-                                    contentAngle: counterAngle,
-                                  )
-                                : whiteCircle,
-                            solutionBuilder: (counterAngle) => isTurbidity
-                                ? _CrossedWhiteCircle(
-                                    radius: _CuvettePair.circleSize / 2,
-                                    crossOpacity: calculation.opacity,
-                                    contentAngle: counterAngle,
-                                  )
-                                : coloredCircle,
-                          ),
+                          child: _layoutReady
+                              ? _CuvettePair(
+                                  turns: _turns,
+                                  swapped: _swapped,
+                                  duration: _rotateDuration,
+                                  curve: _rotateCurve,
+                                  // Крест компенсирует поворот пары и всегда
+                                  // остаётся прямым «+», как в оригинале UHE.
+                                  reagentBuilder: (counterAngle) => isTurbidity
+                                      ? _CrossedWhiteCircle(
+                                          radius: _CuvettePair.circleSize / 2,
+                                          crossOpacity: 1.0,
+                                          contentAngle: counterAngle,
+                                        )
+                                      : whiteCircle,
+                                  solutionBuilder: (counterAngle) => isTurbidity
+                                      ? _CrossedWhiteCircle(
+                                          radius: _CuvettePair.circleSize / 2,
+                                          crossOpacity: calculation.opacity,
+                                          contentAngle: counterAngle,
+                                        )
+                                      : coloredCircle,
+                                )
+                              : const FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: SizedBox(
+                                    width: _CuvettePair.baseWidth,
+                                    height: _CuvettePair.baseHeight,
+                                  ),
+                                ),
                         ),
                       ),
                     ),
@@ -331,16 +407,17 @@ class _UheColorComparisonScreenState extends State<UheColorComparisonScreen> {
 
 /// Пара кювет, которая плавно вращается целиком.
 ///
-/// Базовая раскладка всегда горизонтальная: реактив слева, вода справа,
-/// подписи под кругами. Весь блок поворачивается на `turns × 90°`,
-/// поэтому подписи автоматически оказываются сбоку и повёрнутыми,
-/// а кюветы меняются местами по часовой стрелке.
+/// Базовая раскладка всегда горизонтальная: реактив слева, вода справа
+/// (или наоборот при `swapped`), подписи под кругами. Весь блок
+/// поворачивается на `turns × 90°`, поэтому подписи автоматически
+/// оказываются сбоку и повёрнутыми, а кюветы меняются местами
+/// по часовой стрелке.
 ///
 /// Габаритный бокс пересчитывается каждый кадр по формуле повёрнутого
 /// прямоугольника — контент никогда не выходит за границы и не режется.
 class _CuvettePair extends StatelessWidget {
   final int turns;
-  final bool animate;
+  final bool swapped;
   final Duration duration;
   final Curve curve;
   final Widget Function(double counterAngle) reagentBuilder;
@@ -348,7 +425,7 @@ class _CuvettePair extends StatelessWidget {
 
   const _CuvettePair({
     required this.turns,
-    required this.animate,
+    required this.swapped,
     required this.duration,
     required this.curve,
     required this.reagentBuilder,
@@ -391,13 +468,21 @@ class _CuvettePair extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    // begin == end: TweenAnimationBuilder анимирует и самое первое
+    // появление, если begin != end. Сохранённая раскладка должна
+    // применяться мгновенно, без «прокрутки» от нуля при входе на экран.
     return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0, end: turns * 0.25),
-      duration: animate ? duration : Duration.zero,
+      tween: Tween<double>(begin: turns * 0.25, end: turns * 0.25),
+      duration: duration,
       curve: curve,
       builder: (context, value, _) {
         final angle = value * 2 * math.pi;
         final counterAngle = -angle;
+
+        final reagentStation =
+            _station(theme, reagentBuilder(counterAngle), 'Реактив');
+        final solutionStation =
+            _station(theme, solutionBuilder(counterAngle), 'Вода');
 
         final base = SizedBox(
           width: baseWidth,
@@ -405,11 +490,17 @@ class _CuvettePair extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _station(theme, reagentBuilder(counterAngle), 'Реактив'),
-              const SizedBox(width: gap),
-              _station(theme, solutionBuilder(counterAngle), 'Вода'),
-            ],
+            children: swapped
+                ? [
+                    solutionStation,
+                    const SizedBox(width: gap),
+                    reagentStation,
+                  ]
+                : [
+                    reagentStation,
+                    const SizedBox(width: gap),
+                    solutionStation,
+                  ],
           ),
         );
 
@@ -441,20 +532,19 @@ class _CuvettePair extends StatelessWidget {
   }
 }
 
-/// Кнопка поворота пары кювет на 90° по часовой стрелке.
-/// Иконка докручивается на четверть оборота синхронно с поворотом пары.
-class _RotateCuvettesButton extends StatelessWidget {
-  final int turns;
-  final String currentLayout;
-  final Duration duration;
-  final Curve curve;
+/// Кнопка управления парой кювет («Повернуть», «Переставить»).
+class _PairActionButton extends StatelessWidget {
+  final Widget icon;
+  final String label;
+  final String tooltip;
+  final String semanticsLabel;
   final VoidCallback onTap;
 
-  const _RotateCuvettesButton({
-    required this.turns,
-    required this.currentLayout,
-    required this.duration,
-    required this.curve,
+  const _PairActionButton({
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+    required this.semanticsLabel,
     required this.onTap,
   });
 
@@ -465,9 +555,9 @@ class _RotateCuvettesButton extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Повернуть кюветы по часовой стрелке, сейчас $currentLayout',
+      label: semanticsLabel,
       child: Tooltip(
-        message: 'Повернуть по часовой стрелке\nСейчас: $currentLayout',
+        message: tooltip,
         child: Material(
           color: cs.surfaceContainerHighest.withValues(alpha: 0.55),
           borderRadius: radius,
@@ -484,19 +574,10 @@ class _RotateCuvettesButton extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AnimatedRotation(
-                    turns: turns * 0.25,
-                    duration: duration,
-                    curve: curve,
-                    child: Icon(
-                      Icons.rotate_right,
-                      size: 18,
-                      color: cs.primary,
-                    ),
-                  ),
+                  icon,
                   const SizedBox(width: 8),
                   Text(
-                    'Повернуть кюветы',
+                    label,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,

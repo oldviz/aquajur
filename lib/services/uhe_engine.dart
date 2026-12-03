@@ -562,6 +562,26 @@ class UheEngine {
     return result;
   }
 
+  /// Таблицы константные, поэтому интерполяция кешируется:
+  /// getResult вызывается на каждое движение ползунка, а пересчёт
+  /// 101 строки (с pow для геометрической таблицы) на каждом кадре
+  /// даёт заметные подлагивания при перетаскивании.
+  static final Map<String, List<List<double>>> _interpolatedCache = {};
+
+  static List<List<double>> _interpolatedFor(
+    String testKey,
+    UheTestConfig config, {
+    required bool amoled,
+  }) {
+    final cacheKey = '$testKey:${amoled ? 'amoled' : 'ips'}';
+    return _interpolatedCache.putIfAbsent(cacheKey, () {
+      final table = config.tableFor(amoled: amoled);
+      return config.geometric
+          ? interpolateTableGeometric(table)
+          : interpolateTable(table);
+    });
+  }
+
   /// Цвет / мутность и результат для позиции ползунка (0-100).
   static ({Color color, double value, double opacity}) getResult(
     String testKey,
@@ -573,10 +593,7 @@ class UheEngine {
       return (color: Colors.grey, value: 0.0, opacity: 1.0);
     }
 
-    final table = config.tableFor(amoled: amoled);
-    final interpolated = config.geometric
-        ? interpolateTableGeometric(table)
-        : interpolateTable(table);
+    final interpolated = _interpolatedFor(testKey, config, amoled: amoled);
     if (interpolated.isEmpty) {
       return (color: Colors.grey, value: 0.0, opacity: 1.0);
     }
