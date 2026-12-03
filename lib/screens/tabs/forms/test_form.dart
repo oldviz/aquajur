@@ -295,44 +295,58 @@ class _TestFormState extends State<TestForm> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: FormBody(
         children: [
+          TypeDropdownItem(
+            label: _typeName ?? 'Загрузка…',
+          ),
+          // Компактное поле результата и кнопки действий в одной строке.
           Row(
             children: [
               Expanded(
-                child: TypeDropdownItem(
-                  label: _typeName ?? 'Загрузка…',
+                child: NumberFormField(
+                  controller: _value,
+                  focusNode: _valueFocus,
+                  label: 'Результат',
+                  decimal: true,
+                  compact: true,
                 ),
               ),
               IconButton(
                 onPressed: _launchUheTest,
                 tooltip: 'Калькулятор теста',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                padding: const EdgeInsets.all(4),
                 icon: Icon(
                   Icons.science_outlined,
+                  size: 20,
                   color: colorScheme.secondary,
                 ),
               ),
               IconButton(
                 onPressed: _goToTypeStep,
                 tooltip: 'Изменить тип',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                padding: const EdgeInsets.all(4),
                 icon: Icon(
                   Icons.edit,
+                  size: 20,
                   color: colorScheme.primary,
                 ),
               ),
               IconButton(
                 onPressed: _save,
                 tooltip: 'Сохранить',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                padding: const EdgeInsets.all(4),
                 icon: Icon(
                   Icons.save,
+                  size: 20,
                   color: colorScheme.primary,
                 ),
               ),
             ],
-          ),
-          NumberFormField(
-            controller: _value,
-            focusNode: _valueFocus,
-            label: 'Результат',
-            decimal: true,
           ),
           FormDateTimeField(
             label: 'Дата',

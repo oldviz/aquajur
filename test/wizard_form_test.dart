@@ -233,6 +233,11 @@ void main() {
     expect(find.text('Загрузка…'), findsNothing);
     expect(tester.testTextInput.isVisible, isTrue);
 
+    // Компактное поле и кнопки действий — в одной строке.
+    final fieldCenter = tester.getCenter(find.text('Результат'));
+    final tubeCenter = tester.getCenter(find.byTooltip('Калькулятор теста'));
+    expect((fieldCenter.dy - tubeCenter.dy).abs(), lessThan(8));
+
     // Нажатие на пробирку открывает калькулятор и убирает клавиатуру.
     await tester.tap(find.byTooltip('Калькулятор теста'));
     await tester.pumpAndSettle();
