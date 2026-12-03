@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../database/app_database.dart';
 import '../widgets/aquarium_header.dart';
+import '../widgets/scroll_edge_fades.dart';
 import '../widgets/wizard_form_sheet.dart'; 
 import 'aquarium_form_screen.dart';
 import 'settings_screen.dart';
@@ -236,27 +237,35 @@ class _AquariumDetailScreenState extends State<AquariumDetailScreen>
               onDelete: _confirmDelete,
               onSettings: _handleSettings,
             ),
-            Container(
+            // Вкладки прокручиваются: новые могут не поместиться
+            // по ширине. Градиент у края показывает, что с этой
+            // стороны есть ещё вкладки.
+            ScrollEdgeFades(
               color: colorScheme.surface,
-              child: TabBar(
-                controller: _tabController,
-                indicatorColor: colorScheme.primary,
-                labelColor: colorScheme.primary,
-                unselectedLabelColor: colorScheme.onSurfaceVariant,
-                indicatorWeight: 3,
-                labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-                labelStyle: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
+              child: Container(
+                color: colorScheme.surface,
+                child: TabBar(
+                  controller: _tabController,
+                  isScrollable: true,
+                  padding: EdgeInsets.zero,
+                  indicatorColor: colorScheme.primary,
+                  labelColor: colorScheme.primary,
+                  unselectedLabelColor: colorScheme.onSurfaceVariant,
+                  indicatorWeight: 3,
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                  labelStyle: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  unselectedLabelStyle: const TextStyle(fontSize: 11),
+                  tabs: const [
+                    Tab(text: 'Тесты'),
+                    Tab(text: 'УДО'),
+                    Tab(text: 'Обслуживание'),
+                    Tab(text: 'Обитатели'),
+                    Tab(text: 'Заметки'),
+                  ],
                 ),
-                unselectedLabelStyle: const TextStyle(fontSize: 11),
-                tabs: const [
-                  Tab(text: 'Тесты'),
-                  Tab(text: 'УДО'),
-                  Tab(text: 'Обслуж.'),
-                  Tab(text: 'Обитатели'),
-                  Tab(text: 'Заметки'),
-                ],
               ),
             ),
             Expanded(

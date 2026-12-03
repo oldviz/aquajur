@@ -296,52 +296,64 @@ class _TestFormState extends State<TestForm> {
       padding: EdgeInsets.zero,
       child: FormBody(
         children: [
-          TypeDropdownItem(
-            label: _typeName ?? 'Загрузка…',
+          Row(
+            children: [
+              Expanded(
+                child: TypeDropdownItem(
+                  label: _typeName ?? 'Загрузка…',
+                ),
+              ),
+              // Малозаметный крестик закрытия окна.
+              IconButton(
+                onPressed: () => Navigator.pop(context),
+                tooltip: 'Закрыть',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                padding: const EdgeInsets.all(4),
+                icon: Icon(
+                  Icons.close,
+                  size: 18,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
-          // Поле результата в треть ширины, кнопки действий —
-          // прежнего размера, прижаты к правому краю той же строки.
-          LayoutBuilder(
-            builder: (context, constraints) {
-              return Row(
-                children: [
-                  SizedBox(
-                    width: constraints.maxWidth / 3,
-                    child: NumberFormField(
-                      controller: _value,
-                      focusNode: _valueFocus,
-                      label: 'Результат',
-                      decimal: true,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: _launchUheTest,
-                    tooltip: 'Калькулятор теста',
-                    icon: Icon(
-                      Icons.science_outlined,
-                      color: colorScheme.secondary,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: _goToTypeStep,
-                    tooltip: 'Изменить тип',
-                    icon: Icon(
-                      Icons.edit,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: _save,
-                    tooltip: 'Сохранить',
-                    icon: Icon(
-                      Icons.save,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                ],
-              );
-            },
+          // Поле результата занимает всю свободную ширину до кнопок.
+          Row(
+            children: [
+              Expanded(
+                child: NumberFormField(
+                  controller: _value,
+                  focusNode: _valueFocus,
+                  label: 'Результат',
+                  decimal: true,
+                ),
+              ),
+              IconButton(
+                onPressed: _launchUheTest,
+                tooltip: 'Калькулятор теста',
+                icon: Icon(
+                  Icons.science_outlined,
+                  color: colorScheme.secondary,
+                ),
+              ),
+              IconButton(
+                onPressed: _goToTypeStep,
+                tooltip: 'Изменить тип',
+                icon: Icon(
+                  Icons.edit,
+                  color: colorScheme.primary,
+                ),
+              ),
+              IconButton(
+                onPressed: _save,
+                tooltip: 'Сохранить',
+                icon: Icon(
+                  Icons.save,
+                  color: colorScheme.primary,
+                ),
+              ),
+            ],
           ),
           FormDateTimeField(
             label: 'Дата',

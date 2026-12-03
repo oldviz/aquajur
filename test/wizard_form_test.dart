@@ -237,13 +237,18 @@ void main() {
     expect(tester.testTextInput.isVisible, isTrue);
 
     // Поле результата и кнопки действий — в одной строке,
-    // кнопки прижаты к правому краю окна (400 - 16 - 16 = 368).
+    // кнопки прижаты к правому краю окна (400 - 16 - 16 = 368),
+    // поле занимает всю свободную ширину до кнопок (368 - 3*48 = 224).
     final fieldCenter = tester.getCenter(find.byType(NumberFormField));
     final tubeCenter = tester.getCenter(find.byTooltip('Калькулятор теста'));
     expect((fieldCenter.dy - tubeCenter.dy).abs(), lessThan(8));
     expect(
       tester.getTopRight(find.byType(IconButton).last).dx,
       moreOrLessEquals(368, epsilon: 1),
+    );
+    expect(
+      tester.getTopRight(find.byType(NumberFormField)).dx,
+      moreOrLessEquals(224, epsilon: 1),
     );
 
     // Нажатие на пробирку открывает калькулятор и убирает клавиатуру.
@@ -261,5 +266,10 @@ void main() {
     expect(find.byType(GhTitrationScreen), findsNothing);
     expect(find.text('Результат'), findsOneWidget);
     expect(tester.testTextInput.isVisible, isTrue);
+
+    // Крестик сверху справа закрывает окно.
+    await tester.tap(find.byTooltip('Закрыть'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NumberFormField), findsNothing);
   });
 }
