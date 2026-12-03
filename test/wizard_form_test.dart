@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aquarium_journal/database/app_database.dart';
 import 'package:aquarium_journal/screens/gh_titration_screen.dart';
+import 'package:aquarium_journal/screens/tabs/forms/fertilizer_form.dart';
+import 'package:aquarium_journal/screens/tabs/forms/note_form.dart';
 import 'package:aquarium_journal/screens/tabs/forms/test_form.dart';
 import 'package:aquarium_journal/services/test_visibility_service.dart';
 import 'package:aquarium_journal/widgets/form_helpers.dart';
@@ -359,5 +361,120 @@ void main() {
     await tester.tapAt(badgeCenter - const Offset(8, -8));
     await tester.pumpAndSettle();
     expect(find.byType(NumberFormField), findsNothing);
+  });
+
+  testWidgets('форма заметки сразу в режиме деталей с бейджем', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final aquariumId = await db.createAquarium(
+      name: 'Тестовый',
+      volume: 100,
+      l: 80,
+      w: 35,
+      h: 45,
+      glassThicknessMm: 8,
+      airGapCm: 2,
+      substrateHeightCm: 5,
+      substrateDisplacementFactor: 0.65,
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Center(
+          child: ElevatedButton(
+            onPressed: () => showWizardFormSheet<DateTime?>(
+              context,
+              (_, wizard) => NoteForm(
+                db: db,
+                aquariumId: aquariumId,
+                wizard: wizard,
+              ),
+              centerDetails: true,
+            ),
+            child: const Text('открыть'),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.tap(find.text('открыть'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Заметка'), findsOneWidget);
+    expect(find.byTooltip('Закрыть'), findsOneWidget);
+    // Панель припаркована над зарезервированной клавиатурой,
+    // а не лежит у низа экрана.
+    expect(
+      tester.getBottomLeft(find.byType(FormDateTimeField)).dy,
+      lessThan(500),
+    );
+
+    // Тап мимо окна закрывает форму.
+    await tester.tapAt(const Offset(200, 50));
+    await tester.pumpAndSettle();
+    expect(find.text('Заметка'), findsNothing);
+  });
+
+  testWidgets('форма удобрения: выбор типа открывает детали с бейджем',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final aquariumId = await db.createAquarium(
+      name: 'Тестовый',
+      volume: 100,
+      l: 80,
+      w: 35,
+      h: 45,
+      glassThicknessMm: 8,
+      airGapCm: 2,
+      substrateHeightCm: 5,
+      substrateDisplacementFactor: 0.65,
+    );
+    await db.addFertilizerType('Fe: Железо');
+
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Center(
+          child: ElevatedButton(
+            onPressed: () => showWizardFormSheet<DateTime?>(
+              context,
+              (_, wizard) => FertilizerForm(
+                db: db,
+                aquariumId: aquariumId,
+                aquariumVolume: 100,
+                wizard: wizard,
+              ),
+              centerDetails: true,
+            ),
+            child: const Text('открыть'),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.tap(find.text('открыть'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Выберите удобрение'), findsOneWidget);
+
+    await tester.tap(find.text('Железо'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Дозировка (мг/л)'), findsOneWidget);
+    expect(find.byTooltip('Закрыть'), findsOneWidget);
   });
 }

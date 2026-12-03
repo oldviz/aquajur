@@ -157,6 +157,7 @@ class _AquariumDetailScreenState extends State<AquariumDetailScreen>
         aquariumVolume: _currentAquarium.volume,
         wizard: wizard,
       ),
+      centerDetails: true,
     );
 
     if (date != null) {
@@ -172,6 +173,7 @@ class _AquariumDetailScreenState extends State<AquariumDetailScreen>
         aquariumId: _currentAquarium.id,
         wizard: wizard,
       ),
+      centerDetails: true,
     );
 
     if (date != null) {
@@ -187,6 +189,7 @@ class _AquariumDetailScreenState extends State<AquariumDetailScreen>
         aquariumId: _currentAquarium.id,
         wizard: wizard,
       ),
+      centerDetails: true,
     );
 
     if (date != null) {
@@ -202,6 +205,7 @@ class _AquariumDetailScreenState extends State<AquariumDetailScreen>
         aquariumId: _currentAquarium.id,
         wizard: wizard,
       ),
+      centerDetails: true,
     );
 
     if (date != null) {

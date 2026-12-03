@@ -21,6 +21,7 @@ Future<DateTime?> showNoteForm(
       existing: existing,
       wizard: wizard,
     ),
+    centerDetails: true,
   );
   return result;
 }

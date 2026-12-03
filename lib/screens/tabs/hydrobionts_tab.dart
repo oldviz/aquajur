@@ -61,6 +61,7 @@ Future<DateTime?> showHydrobiontForm(
       presetAction: presetAction,
       wizard: wizard,
     ),
+    centerDetails: true,
   );
   return result;
 }

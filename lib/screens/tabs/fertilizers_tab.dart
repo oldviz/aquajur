@@ -25,6 +25,7 @@ Future<DateTime?> showFertilizerForm(
       existing: existing,
       wizard: wizard,
     ),
+    centerDetails: true,
   );
   return result;
 }
