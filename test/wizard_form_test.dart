@@ -54,7 +54,7 @@ void main() {
     expect(find.text('форма'), findsNothing);
   });
 
-  testWidgets('шаг деталей по центру и не смещается при появлении клавиатуры',
+  testWidgets('шаг деталей над клавиатурой и не смещается при её появлении',
       (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -91,16 +91,22 @@ void main() {
     await tester.pumpAndSettle();
 
     // Область клавиатуры (подсказка 300) зарезервирована сразу:
-    // панель в центре зоны 16..500 -> центр 258.
-    final center = tester.getCenter(find.byKey(const Key('panel')));
-    expect(center.dy, moreOrLessEquals(258, epsilon: 1));
+    // низ панели на 800 - 300 - 24 (зазор) = 476.
+    final bottom = tester.getBottomLeft(find.byKey(const Key('panel'))).dy;
+    expect(bottom, moreOrLessEquals(476, epsilon: 1));
 
     // Клавиатура выезжает на зарезервированную высоту — окно на месте.
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await tester.pump();
-    expect(tester.getCenter(find.byKey(const Key('panel'))), center);
+    expect(
+      tester.getBottomLeft(find.byKey(const Key('panel'))).dy,
+      moreOrLessEquals(bottom, epsilon: 1),
+    );
     await tester.pump(const Duration(milliseconds: 120));
-    expect(tester.getCenter(find.byKey(const Key('panel'))), center);
+    expect(
+      tester.getBottomLeft(find.byKey(const Key('panel'))).dy,
+      moreOrLessEquals(bottom, epsilon: 1),
+    );
 
     // Тап мимо центрированного окна тоже закрывает его.
     await tester.tapAt(const Offset(200, 50));
@@ -145,16 +151,22 @@ void main() {
     await tester.tap(find.text('открыть'));
     await tester.pumpAndSettle();
 
-    // Резерв 350 с первого кадра: центр зоны 16..450 -> 233.
-    final center = tester.getCenter(find.byKey(const Key('panel')));
-    expect(center.dy, moreOrLessEquals(233, epsilon: 1));
+    // Резерв 350 с первого кадра: низ панели 800 - 350 - 24 = 426.
+    final bottom = tester.getBottomLeft(find.byKey(const Key('panel'))).dy;
+    expect(bottom, moreOrLessEquals(426, epsilon: 1));
 
     // Реальная клавиатура той же высоты — окно не дёргается.
     tester.view.viewInsets = const FakeViewPadding(bottom: 350);
     await tester.pump();
-    expect(tester.getCenter(find.byKey(const Key('panel'))), center);
+    expect(
+      tester.getBottomLeft(find.byKey(const Key('panel'))).dy,
+      moreOrLessEquals(bottom, epsilon: 1),
+    );
     await tester.pump(const Duration(milliseconds: 200));
-    expect(tester.getCenter(find.byKey(const Key('panel'))), center);
+    expect(
+      tester.getBottomLeft(find.byKey(const Key('panel'))).dy,
+      moreOrLessEquals(bottom, epsilon: 1),
+    );
   });
 
   testWidgets('переход к калькулятору из формы теста скрывает клавиатуру',

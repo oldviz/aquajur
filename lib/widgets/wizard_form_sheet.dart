@@ -46,9 +46,10 @@ Future<void> _persistKeyboardBottom(double value) async {
 /// Возвращает результат T?, если форма была закрыта с помощью Navigator.pop(result).
 ///
 /// [centerDetails] — режим формы теста: пока форма ожидает клавиатуру
-/// (шаг деталей после выбора типа), окно центрируется в пространстве
-/// над клавиатурой, а не прижимается к низу. Область клавиатуры
-/// резервируется заранее, поэтому окно не смещается при её выезде.
+/// (шаг деталей после выбора типа), окно встаёт над клавиатурой
+/// с небольшим зазором, а не прижимается к низу экрана. Область
+/// клавиатуры резервируется заранее, поэтому окно не смещается
+/// при её выезде.
 Future<T?> showWizardFormSheet<T>(
   BuildContext ctx,
   Widget Function(BuildContext context, WizardFormController wizard) builder, {
@@ -154,9 +155,14 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
       targetBottom = math.max(systemBottom, currentKeyboardBottom);
     }
 
+    // На шаге деталей панель стоит над клавиатурой с небольшим
+    // зазором, а не по центру свободной зоны — так окно ниже
+    // и ближе к полю ввода.
+    final bottomPadding = centered ? targetBottom + 24 : targetBottom;
+
     final availableHeight = math.max(
       220.0,
-      mq.size.height - mq.viewPadding.top - targetBottom - 32,
+      mq.size.height - mq.viewPadding.top - bottomPadding - 16,
     );
 
     final panel = Container(
@@ -170,10 +176,10 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
     );
 
     // Бокс полной высоты: маршрут шторки прижимает его к низу экрана,
-    // а AnimatedAlign позиционирует панель внутри — внизу на шаге
-    // выбора типа и по центру на шаге деталей. Область клавиатуры
-    // зарезервирована заранее (сохранённая высота или подсказка),
-    // поэтому центрированное окно не едет вверх при выезде клавиатуры.
+    // а панель внутри прижата к низу области над зарезервированной
+    // клавиатурой. Область клавиатуры зарезервирована заранее
+    // (сохранённая высота или подсказка), поэтому окно не едет вверх
+    // при выезде клавиатуры.
     //
     // Фоновый GestureDetector возвращает закрытие тапом мимо окна:
     // прозрачный Material шторки растянут на весь экран и поглощает
@@ -193,15 +199,13 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
             child: AnimatedPadding(
               duration: instantCenter
                   ? Duration.zero
-                  : const Duration(milliseconds: 120),
-              curve: Curves.easeOut,
-              padding: EdgeInsets.fromLTRB(16, 16, 16, targetBottom),
-              child: AnimatedAlign(
-                duration: instantCenter
-                    ? Duration.zero
-                    : const Duration(milliseconds: 220),
-                curve: Curves.easeInOutCubic,
-                alignment: centered ? Alignment.center : Alignment.bottomCenter,
+                  : centered
+                      ? const Duration(milliseconds: 220)
+                      : const Duration(milliseconds: 120),
+              curve: centered ? Curves.easeInOutCubic : Curves.easeOut,
+              padding: EdgeInsets.fromLTRB(16, 16, 16, bottomPadding),
+              child: Align(
+                alignment: Alignment.bottomCenter,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                     maxHeight: availableHeight,
