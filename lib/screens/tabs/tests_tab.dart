@@ -14,7 +14,7 @@ import '../../widgets/wizard_form_sheet.dart';
 import 'forms/test_form.dart';
 
 /// Функция открытия формы теста, возвращающая дату.
-/// Форма показывается центрированным диалогом, не зависящим от клавиатуры.
+/// Выбор типа — нижняя шторка; шаг деталей — по центру над клавиатурой.
 Future<DateTime?> showTestForm(
   BuildContext ctx,
   AppDatabase db,
@@ -22,7 +22,7 @@ Future<DateTime?> showTestForm(
   WaterTest? existing,
   String? presetTypeId,
 }) async {
-  final result = await showWizardFormDialog<DateTime?>(
+  final result = await showWizardFormSheet<DateTime?>(
     ctx,
     (context, wizard) => TestForm(
       db: db,
@@ -31,6 +31,7 @@ Future<DateTime?> showTestForm(
       presetTypeId: presetTypeId,
       wizard: wizard,
     ),
+    centerDetails: true,
   );
   return result;
 }

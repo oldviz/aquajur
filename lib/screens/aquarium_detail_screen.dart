@@ -131,13 +131,14 @@ class _AquariumDetailScreenState extends State<AquariumDetailScreen>
   }
 
   Future<void> _openTestForm() async {
-    final date = await showWizardFormDialog<DateTime?>(
+    final date = await showWizardFormSheet<DateTime?>(
       context,
       (ctx, wizard) => TestForm(
         db: widget.db,
         aquariumId: _currentAquarium.id,
         wizard: wizard,
       ),
+      centerDetails: true,
     );
     
     // Если дата вернулась, переключаем вкладку Тесты на эту дату

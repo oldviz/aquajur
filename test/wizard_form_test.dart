@@ -14,7 +14,42 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('диалог центрирован по вертикали и не зависит от клавиатуры',
+  testWidgets('шаг выбора типа остаётся нижней шторкой', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Center(
+          child: ElevatedButton(
+            onPressed: () => showWizardFormSheet<void>(
+              context,
+              (_, __) => const SizedBox(
+                key: Key('panel'),
+                height: 200,
+                child: Center(child: Text('форма')),
+              ),
+              centerDetails: true,
+            ),
+            child: const Text('открыть'),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.tap(find.text('открыть'));
+    await tester.pumpAndSettle();
+
+    // Панель прижата к низу экрана, как обычная шторка.
+    expect(
+      tester.getBottomLeft(find.byKey(const Key('panel'))).dy,
+      moreOrLessEquals(800, epsilon: 1),
+    );
+  });
+
+  testWidgets('шаг деталей по центру и не смещается при появлении клавиатуры',
       (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -26,13 +61,20 @@ void main() {
       home: Builder(
         builder: (context) => Center(
           child: ElevatedButton(
-            onPressed: () => showWizardFormDialog<void>(
+            onPressed: () => showWizardFormSheet<void>(
               context,
-              (_, __) => const SizedBox(
-                width: 300,
-                height: 200,
-                child: Center(child: Text('форма')),
-              ),
+              (_, wizard) {
+                // Как TestForm на шаге деталей: клавиатура ожидается сразу.
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  wizard.expectKeyboard(true);
+                });
+                return const SizedBox(
+                  key: Key('panel'),
+                  height: 200,
+                  child: Center(child: Text('форма')),
+                );
+              },
+              centerDetails: true,
             ),
             child: const Text('открыть'),
           ),
@@ -43,43 +85,17 @@ void main() {
     await tester.tap(find.text('открыть'));
     await tester.pumpAndSettle();
 
-    final center = tester.getCenter(find.text('форма'));
-    expect(center.dx, moreOrLessEquals(200, epsilon: 1));
-    expect(center.dy, moreOrLessEquals(400, epsilon: 1));
+    // Область клавиатуры (подсказка 300) зарезервирована сразу:
+    // панель в центре зоны 16..500 -> центр 258.
+    final center = tester.getCenter(find.byKey(const Key('panel')));
+    expect(center.dy, moreOrLessEquals(258, epsilon: 1));
 
-    // Появление клавиатуры не сдвигает окно.
+    // Клавиатура выезжает на зарезервированную высоту — окно на месте.
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await tester.pump();
-    expect(tester.getCenter(find.text('форма')), center);
-  });
-
-  testWidgets('диалог возвращает результат закрытия', (tester) async {
-    int? result;
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(
-        builder: (context) => Center(
-          child: ElevatedButton(
-            onPressed: () async {
-              result = await showWizardFormDialog<int>(
-                context,
-                (_, __) => TextButton(
-                  onPressed: () => Navigator.pop(context, 42),
-                  child: const Text('готово'),
-                ),
-              );
-            },
-            child: const Text('открыть'),
-          ),
-        ),
-      ),
-    ));
-
-    await tester.tap(find.text('открыть'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('готово'));
-    await tester.pumpAndSettle();
-
-    expect(result, 42);
+    expect(tester.getCenter(find.byKey(const Key('panel'))), center);
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.getCenter(find.byKey(const Key('panel'))), center);
   });
 
   testWidgets('переход к калькулятору из формы теста скрывает клавиатуру',
@@ -115,7 +131,7 @@ void main() {
           home: Builder(
             builder: (context) => Center(
               child: ElevatedButton(
-                onPressed: () => showWizardFormDialog<DateTime?>(
+                onPressed: () => showWizardFormSheet<DateTime?>(
                   context,
                   (_, wizard) => TestForm(
                     db: db,
@@ -123,6 +139,7 @@ void main() {
                     presetTypeId: typeId,
                     wizard: wizard,
                   ),
+                  centerDetails: true,
                 ),
                 child: const Text('открыть'),
               ),

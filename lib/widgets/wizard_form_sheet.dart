@@ -15,52 +15,18 @@ class WizardFormController {
   }
 }
 
-/// Показывает форму wizard как диалог, центрированный по вертикали.
-/// В отличие от нижней шторки, окно не зависит от клавиатуры:
-/// не «лежит» на ней и не дёргается при её появлении.
-/// Возвращает результат T?, если форма была закрыта через Navigator.pop(result).
-Future<T?> showWizardFormDialog<T>(
-  BuildContext ctx,
-  Widget Function(BuildContext context, WizardFormController wizard) builder,
-) async {
-  final controller = WizardFormController();
-  try {
-    return await showDialog<T>(
-      context: ctx,
-      barrierDismissible: true,
-      builder: (context) {
-        final mq = MediaQuery.of(context);
-        return Dialog(
-          backgroundColor: Theme.of(context).colorScheme.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: 480,
-              maxHeight: mq.size.height -
-                  mq.viewPadding.top -
-                  mq.viewPadding.bottom -
-                  32,
-            ),
-            child: builder(context, controller),
-          ),
-        );
-      },
-    );
-  } finally {
-    controller.dispose();
-  }
-}
-
 /// Показывает пошаговую нижнюю шторку.
 /// Возвращает результат T?, если форма была закрыта с помощью Navigator.pop(result).
+///
+/// [centerDetails] — режим формы теста: пока форма ожидает клавиатуру
+/// (шаг деталей после выбора типа), окно центрируется в пространстве
+/// над клавиатурой, а не прижимается к низу. Область клавиатуры
+/// резервируется заранее, поэтому окно не смещается при её выезде.
 Future<T?> showWizardFormSheet<T>(
   BuildContext ctx,
-  Widget Function(BuildContext context, WizardFormController wizard) builder,
-) async {
+  Widget Function(BuildContext context, WizardFormController wizard) builder, {
+  bool centerDetails = false,
+}) async {
   final controller = WizardFormController();
   try {
     return await showModalBottomSheet<T>(
@@ -71,6 +37,7 @@ Future<T?> showWizardFormSheet<T>(
       backgroundColor: Colors.transparent,
       builder: (context) => _WizardFormContainer(
         controller: controller,
+        centerDetails: centerDetails,
         child: builder(context, controller),
       ),
     );
@@ -83,10 +50,12 @@ class _WizardFormContainer extends StatefulWidget {
   static double _rememberedKeyboardBottom = 0;
 
   final WizardFormController controller;
+  final bool centerDetails;
   final Widget child;
 
   const _WizardFormContainer({
     required this.controller,
+    required this.centerDetails,
     required this.child,
   });
 
@@ -111,9 +80,16 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
   }
 
   void _onExpectedChanged() {
-    if (mounted) {
-      setState(() {});
-    }
+    if (!mounted) return;
+    // expectKeyboard вызывается и из initState формы, который может
+    // монтироваться во время перестроения дерева (маршрут шторки строит
+    // ребёнка через AnimatedBuilder). Синхронный setState в этот момент
+    // запрещён — откладываем до конца кадра.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
   }
 
   @override
@@ -129,6 +105,7 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
     }
 
     final expectedKeyboard = widget.controller.keyboardExpected.value;
+    final centered = widget.centerDetails && expectedKeyboard;
 
     double targetBottom;
     if (expectedKeyboard) {
@@ -146,22 +123,41 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
       mq.size.height - mq.viewPadding.top - targetBottom - 32,
     );
 
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 120),
-      curve: Curves.easeOut,
-      padding: EdgeInsets.fromLTRB(16, 16, 16, targetBottom),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: availableHeight,
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            color: colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(16),
+    final panel = Container(
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        borderRadius: centered
+            ? BorderRadius.circular(16)
+            : const BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      child: widget.child,
+    );
+
+    // Бокс полной высоты: маршрут шторки прижимает его к низу экрана,
+    // а AnimatedAlign позиционирует панель внутри — внизу на шаге
+    // выбора типа и по центру на шаге деталей. Область клавиатуры
+    // зарезервирована заранее (запомненная высота или подсказка),
+    // поэтому центрированное окно не едет вверх при выезде клавиатуры.
+    // Высота берётся из MediaQuery, а не через LayoutBuilder: ребёнок
+    // должен монтироваться в фазе build, иначе expectKeyboard из
+    // initState формы вызывает setState уже построенного контейнера.
+    return SizedBox(
+      height: mq.size.height,
+      child: AnimatedPadding(
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.fromLTRB(16, 16, 16, targetBottom),
+        child: AnimatedAlign(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeInOutCubic,
+          alignment: centered ? Alignment.center : Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: availableHeight,
+              maxWidth: centered ? 480 : double.infinity,
             ),
+            child: SizedBox(width: double.infinity, child: panel),
           ),
-          child: widget.child,
         ),
       ),
     );
