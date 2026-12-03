@@ -47,6 +47,11 @@ void main() {
       tester.getBottomLeft(find.byKey(const Key('panel'))).dy,
       moreOrLessEquals(800, epsilon: 1),
     );
+
+    // Тап мимо окна закрывает шторку.
+    await tester.tapAt(const Offset(200, 100));
+    await tester.pumpAndSettle();
+    expect(find.text('форма'), findsNothing);
   });
 
   testWidgets('шаг деталей по центру и не смещается при появлении клавиатуры',
@@ -95,6 +100,60 @@ void main() {
     await tester.pump();
     expect(tester.getCenter(find.byKey(const Key('panel'))), center);
     await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.getCenter(find.byKey(const Key('panel'))), center);
+
+    // Тап мимо центрированного окна тоже закрывает его.
+    await tester.tapAt(const Offset(200, 50));
+    await tester.pumpAndSettle();
+    expect(find.text('форма'), findsNothing);
+  });
+
+  testWidgets('сохранённая высота клавиатуры резервируется сразу после перезапуска',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    // Имитация перезапуска: высота клавиатуры известна из prefs.
+    SharedPreferences.setMockInitialValues({'wizard_keyboard_bottom': 350.0});
+
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Center(
+          child: ElevatedButton(
+            onPressed: () => showWizardFormSheet<void>(
+              context,
+              (_, wizard) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  wizard.expectKeyboard(true);
+                });
+                return const SizedBox(
+                  key: Key('panel'),
+                  height: 200,
+                  child: Center(child: Text('форма')),
+                );
+              },
+              centerDetails: true,
+            ),
+            child: const Text('открыть'),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.tap(find.text('открыть'));
+    await tester.pumpAndSettle();
+
+    // Резерв 350 с первого кадра: центр зоны 16..450 -> 233.
+    final center = tester.getCenter(find.byKey(const Key('panel')));
+    expect(center.dy, moreOrLessEquals(233, epsilon: 1));
+
+    // Реальная клавиатура той же высоты — окно не дёргается.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 350);
+    await tester.pump();
+    expect(tester.getCenter(find.byKey(const Key('panel'))), center);
+    await tester.pump(const Duration(milliseconds: 200));
     expect(tester.getCenter(find.byKey(const Key('panel'))), center);
   });
 

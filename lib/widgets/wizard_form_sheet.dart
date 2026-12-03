@@ -1,6 +1,7 @@
 // lib/widgets/wizard_form_sheet.dart
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Контроллер пошаговой формы.
 class WizardFormController {
@@ -12,6 +13,32 @@ class WizardFormController {
 
   void dispose() {
     keyboardExpected.dispose();
+  }
+}
+
+const _keyboardPrefsKey = 'wizard_keyboard_bottom';
+
+/// Загружает сохранённую высоту клавиатуры до показа шторки, чтобы
+/// область клавиатуры резервировалась точно уже в первом кадре
+/// (в т.ч. после перезапуска приложения).
+Future<void> _preloadRememberedKeyboard() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final stored = prefs.getDouble(_keyboardPrefsKey) ?? 0;
+    if (stored > _WizardFormContainer._rememberedKeyboardBottom) {
+      _WizardFormContainer._rememberedKeyboardBottom = stored;
+    }
+  } catch (_) {
+    // Не критично — останется подсказка по умолчанию.
+  }
+}
+
+Future<void> _persistKeyboardBottom(double value) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_keyboardPrefsKey, value);
+  } catch (_) {
+    // Не критично — в следующий раз высота уточнится снова.
   }
 }
 
@@ -27,6 +54,8 @@ Future<T?> showWizardFormSheet<T>(
   Widget Function(BuildContext context, WizardFormController wizard) builder, {
   bool centerDetails = false,
 }) async {
+  await _preloadRememberedKeyboard();
+  if (!ctx.mounted) return null;
   final controller = WizardFormController();
   try {
     return await showModalBottomSheet<T>(
@@ -66,6 +95,10 @@ class _WizardFormContainer extends StatefulWidget {
 class _WizardFormContainerState extends State<_WizardFormContainer> {
   double _maxKeyboardBottom = 0;
 
+  /// Первое центрирование применяется мгновенно: окно должно сразу
+  /// встать на итоговое место, без догоняющего сдвига после появления.
+  bool _everCentered = false;
+
   @override
   void initState() {
     super.initState();
@@ -102,10 +135,13 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
     if (currentKeyboardBottom > _maxKeyboardBottom) {
       _maxKeyboardBottom = currentKeyboardBottom;
       _WizardFormContainer._rememberedKeyboardBottom = currentKeyboardBottom;
+      _persistKeyboardBottom(currentKeyboardBottom);
     }
 
     final expectedKeyboard = widget.controller.keyboardExpected.value;
     final centered = widget.centerDetails && expectedKeyboard;
+    final instantCenter = centered && !_everCentered;
+    if (centered) _everCentered = true;
 
     double targetBottom;
     if (expectedKeyboard) {
@@ -136,29 +172,47 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
     // Бокс полной высоты: маршрут шторки прижимает его к низу экрана,
     // а AnimatedAlign позиционирует панель внутри — внизу на шаге
     // выбора типа и по центру на шаге деталей. Область клавиатуры
-    // зарезервирована заранее (запомненная высота или подсказка),
+    // зарезервирована заранее (сохранённая высота или подсказка),
     // поэтому центрированное окно не едет вверх при выезде клавиатуры.
-    // Высота берётся из MediaQuery, а не через LayoutBuilder: ребёнок
-    // должен монтироваться в фазе build, иначе expectKeyboard из
-    // initState формы вызывает setState уже построенного контейнера.
+    //
+    // Фоновый GestureDetector возвращает закрытие тапом мимо окна:
+    // прозрачный Material шторки растянут на весь экран и поглощает
+    // тапы, не пуская их к барьеру маршрута.
     return SizedBox(
       height: mq.size.height,
-      child: AnimatedPadding(
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOut,
-        padding: EdgeInsets.fromLTRB(16, 16, 16, targetBottom),
-        child: AnimatedAlign(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeInOutCubic,
-          alignment: centered ? Alignment.center : Alignment.bottomCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: availableHeight,
-              maxWidth: centered ? 480 : double.infinity,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: () => Navigator.of(context).pop(),
             ),
-            child: SizedBox(width: double.infinity, child: panel),
           ),
-        ),
+          Positioned.fill(
+            child: AnimatedPadding(
+              duration: instantCenter
+                  ? Duration.zero
+                  : const Duration(milliseconds: 120),
+              curve: Curves.easeOut,
+              padding: EdgeInsets.fromLTRB(16, 16, 16, targetBottom),
+              child: AnimatedAlign(
+                duration: instantCenter
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                curve: Curves.easeInOutCubic,
+                alignment: centered ? Alignment.center : Alignment.bottomCenter,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: availableHeight,
+                    maxWidth: centered ? 480 : double.infinity,
+                  ),
+                  child: SizedBox(width: double.infinity, child: panel),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
