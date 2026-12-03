@@ -158,7 +158,7 @@ class _WizardFormContainerState extends State<_WizardFormContainer> {
     // На шаге деталей панель стоит над клавиатурой с небольшим
     // зазором, а не по центру свободной зоны — так окно ниже
     // и ближе к полю ввода.
-    final bottomPadding = centered ? targetBottom + 24 : targetBottom;
+    final bottomPadding = centered ? targetBottom + 12 : targetBottom;
 
     final availableHeight = math.max(
       220.0,

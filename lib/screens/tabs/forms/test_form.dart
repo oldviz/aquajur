@@ -147,14 +147,20 @@ class _TestFormState extends State<TestForm> {
     if (mounted) setState(() {});
   }
 
-  Future<double?> _pushScreen(Widget screen) {
+  Future<double?> _pushScreen(Widget screen) async {
     // Клавиатура убирается до перехода: иначе новый экран сначала
     // сжимается её высотой и «дорисовывает» нижнюю часть с задержкой.
     FocusManager.instance.primaryFocus?.unfocus();
-    return Navigator.push<double>(
+    final result = await Navigator.push<double>(
       context,
       MaterialPageRoute(builder: (_) => screen),
     );
+    // После возврата из калькулятора фокус на поле результата
+    // не восстанавливается сам (мы сняли его перед переходом).
+    if (mounted) {
+      requestFocusLater(context, _valueFocus);
+    }
+    return result;
   }
 
   void _applyResult(double? value, int decimals) {

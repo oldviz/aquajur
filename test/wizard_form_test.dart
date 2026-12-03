@@ -91,9 +91,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // Область клавиатуры (подсказка 300) зарезервирована сразу:
-    // низ панели на 800 - 300 - 24 (зазор) = 476.
+    // низ панели на 800 - 300 - 12 (зазор) = 488.
     final bottom = tester.getBottomLeft(find.byKey(const Key('panel'))).dy;
-    expect(bottom, moreOrLessEquals(476, epsilon: 1));
+    expect(bottom, moreOrLessEquals(488, epsilon: 1));
 
     // Клавиатура выезжает на зарезервированную высоту — окно на месте.
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
@@ -151,9 +151,9 @@ void main() {
     await tester.tap(find.text('открыть'));
     await tester.pumpAndSettle();
 
-    // Резерв 350 с первого кадра: низ панели 800 - 350 - 24 = 426.
+    // Резерв 350 с первого кадра: низ панели 800 - 350 - 12 = 438.
     final bottom = tester.getBottomLeft(find.byKey(const Key('panel'))).dy;
-    expect(bottom, moreOrLessEquals(426, epsilon: 1));
+    expect(bottom, moreOrLessEquals(438, epsilon: 1));
 
     // Реальная клавиатура той же высоты — окно не дёргается.
     tester.view.viewInsets = const FakeViewPadding(bottom: 350);
@@ -239,5 +239,14 @@ void main() {
 
     expect(find.byType(GhTitrationScreen), findsOneWidget);
     expect(tester.testTextInput.isVisible, isFalse);
+
+    // Возврат назад: фокус на поле результата восстановлен,
+    // клавиатура снова показана.
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GhTitrationScreen), findsNothing);
+    expect(find.text('Результат'), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isTrue);
   });
 }
