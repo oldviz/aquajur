@@ -134,14 +134,23 @@ class _NotificationSettingsScreenState
             onTap: () => _pickTime(service),
           ),
           const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: () =>
-                  context.read<NotificationScheduler>().sendTestNotification(),
-              icon: const Icon(Icons.notifications_active_outlined, size: 18),
-              label: const Text('Проверить уведомление'),
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () =>
+                    context.read<NotificationScheduler>().sendTestNotification(),
+                icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                label: const Text('Проверить уведомление'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    context.read<NotificationScheduler>().scheduleTestAlarm(),
+                icon: const Icon(Icons.alarm, size: 18),
+                label: const Text('Тест будильника (+1 мин)'),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Text(
@@ -171,6 +180,14 @@ class _NotificationSettingsScreenState
                 ),
               );
             },
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Часовой пояс планировщика: '
+              '${context.read<NotificationScheduler>().timezoneName}',
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
           ),
           FutureBuilder<List<ReminderDue>>(
             future: service.computeDueReminders(),

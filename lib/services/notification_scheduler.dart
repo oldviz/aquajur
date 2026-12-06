@@ -139,6 +139,44 @@ class NotificationScheduler {
     return pending.length;
   }
 
+  /// Часовой пояс, в котором планировщик ставит будильники.
+  String get timezoneName {
+    try {
+      return tz.local.name;
+    } catch (_) {
+      return 'не инициализирован';
+    }
+  }
+
+  /// Тестовый будильник через 1 минуту: БЕЗ группы и БЕЗ повтора.
+  /// Изолирует базовое планирование от группировки/повтора.
+  Future<void> scheduleTestAlarm() async {
+    await requestPermissions();
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    final canExact = await android?.canScheduleExactNotifications() ?? false;
+    final when = tz.TZDateTime.now(tz.local).add(const Duration(minutes: 1));
+    await _plugin.zonedSchedule(
+      id: 1,
+      title: 'Тест будильника',
+      body: 'Сработал через 1 минуту (${when.hour}:${when.minute.toString().padLeft(2, '0')}, ${tz.local.name}).',
+      scheduledDate: when,
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channelId,
+          _channelName,
+          channelDescription: 'Напоминания о подменах воды и тестах',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+        iOS: DarwinNotificationDetails(),
+      ),
+      androidScheduleMode: canExact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+  }
+
   /// Отменяет все запланированные и ставит заново по текущим данным.
   Future<void> reschedule() async {
     if (!_initialized) return;
