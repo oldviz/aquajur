@@ -96,4 +96,30 @@ void main() {
       expect(reminderDue(null, baseline, 14), DateTime(2025, 6, 15));
     });
   });
+
+  group('ближайшее срабатывание', () {
+    test('срок в будущем — в день срока в заданное время', () {
+      expect(
+        nextReminderOccurrence(
+            DateTime(2026, 1, 10), 10, 0, DateTime(2026, 1, 1, 9)),
+        DateTime(2026, 1, 10, 10),
+      );
+    });
+
+    test('просрочен, время сегодня ещё впереди — сегодня', () {
+      expect(
+        nextReminderOccurrence(
+            DateTime(2026, 1, 1), 10, 0, DateTime(2026, 1, 6, 9)),
+        DateTime(2026, 1, 6, 10),
+      );
+    });
+
+    test('просрочен, время сегодня уже прошло — завтра', () {
+      expect(
+        nextReminderOccurrence(
+            DateTime(2026, 1, 1), 10, 0, DateTime(2026, 1, 6, 11)),
+        DateTime(2026, 1, 7, 10),
+      );
+    });
+  });
 }

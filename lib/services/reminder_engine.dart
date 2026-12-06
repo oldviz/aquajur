@@ -58,6 +58,19 @@ WaterChangeState computeWaterChangeState(
 DateTime reminderDue(DateTime? lastAction, DateTime baseline, int intervalDays) =>
     (lastAction ?? baseline).add(Duration(days: intervalDays));
 
+/// Ближайшее срабатывание в заданное время суток. Если срок ещё не наступил —
+/// в день срока (далее ежедневный повтор). Если просрочен — сегодня в это
+/// время, а если оно уже прошло — завтра.
+DateTime nextReminderOccurrence(
+    DateTime due, int hour, int minute, DateTime now) {
+  var target = DateTime(due.year, due.month, due.day, hour, minute);
+  if (!target.isAfter(now)) {
+    target = DateTime(now.year, now.month, now.day, hour, minute);
+    if (!target.isAfter(now)) target = target.add(const Duration(days: 1));
+  }
+  return target;
+}
+
 /// Результат расчёта напоминания для аквариума.
 class ReminderDue {
   final String aquariumId;

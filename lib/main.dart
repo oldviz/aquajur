@@ -9,6 +9,8 @@ import 'services/auto_sync_service.dart';
 import 'services/encyclopedia_service.dart';
 import 'services/hydrobiont_filter_service.dart';
 import 'services/json_import_handler.dart';
+import 'services/notification_scheduler.dart';
+import 'services/notification_service.dart';
 import 'services/screen_profile_service.dart';
 import 'services/test_visibility_service.dart';
 import 'services/theme_service.dart';
@@ -73,6 +75,14 @@ Future<void> main() async {
     debugPrint('Ошибка инициализации фильтра Справочника: $e');
   }
 
+  // Напоминания (подмены, тесты): настройки и расчёт дат
+  final notificationService = NotificationService(db);
+  try {
+    await notificationService.init();
+  } catch (e) {
+    debugPrint('Ошибка инициализации уведомлений: $e');
+  }
+
   runApp(
     MultiProvider(
       providers: [
@@ -92,6 +102,9 @@ Future<void> main() async {
         ChangeNotifierProvider<EncyclopediaFilterService>.value(
           value: encyclopediaFilterService,
         ),
+        ChangeNotifierProvider<NotificationService>.value(
+          value: notificationService,
+        ),
         Provider<AppDatabase>.value(value: db),
       ],
       child: AquariumApp(
@@ -103,6 +116,14 @@ Future<void> main() async {
 
   // Обработчик импорта JSON из внешних приложений
   JsonImportHandler(db: db, navigatorKey: navigatorKey).start();
+
+  // Планировщик локальных напоминаний (подмены, тесты)
+  final notificationScheduler = NotificationScheduler(
+    service: notificationService,
+    db: db,
+    navigatorKey: navigatorKey,
+  );
+  unawaited(notificationScheduler.init());
 
   // Автоматическая синхронизация (если сервер настроен в настройках)
   unawaited(AutoSyncService.instance.init(db));
