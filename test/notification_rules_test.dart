@@ -88,6 +88,29 @@ void main() {
       final eff = await db.effectiveRules(aid);
       expect(eff.any((r) => r.id == 'custom_no2'), isTrue);
     });
+
+    test('выключенное переопределение видно в UI, но не планируется',
+        () async {
+      final aid = await makeAquarium();
+      await db.saveRule(NotificationRulesCompanion.insert(
+        id: 'ov_water',
+        aquariumId: Value(aid),
+        category: NotificationCategory.maintenance,
+        target: kWaterChangeType,
+        intervalDays: 5,
+        enabled: const Value(false),
+        updatedAt: DateTime.now(),
+      ));
+      // Для UI (includeDisabled) правило остаётся видимым, выключенным.
+      final forUi = await db.effectiveRules(aid, includeDisabled: true);
+      expect(
+        forUi.any((r) => r.target == kWaterChangeType && !r.enabled),
+        isTrue,
+      );
+      // Для планировщика выключенное правило не попадает в расчёт.
+      final forSchedule = await db.effectiveRules(aid);
+      expect(forSchedule.any((r) => r.target == kWaterChangeType), isFalse);
+    });
   });
 
   group('сервис расчёта дат', () {

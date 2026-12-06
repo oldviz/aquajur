@@ -69,16 +69,23 @@ extension NotificationRepo on AppDatabase {
   /// Итоговые правила аквариума: глобальные умолчания, поверх которых
   /// наложены переопределения (совпадение по category+target).
   /// Переопределение может изменить интервал/порог, выключить правило
-  /// или добавить новое. Возвращает только включённые.
-  Future<List<NotificationRule>> effectiveRules(String aquariumId) async {
+  /// или добавить новое. По умолчанию возвращает только включённые
+  /// (для планировщика); [includeDisabled] — также выключенные (для UI).
+  Future<List<NotificationRule>> effectiveRules(
+    String aquariumId, {
+    bool includeDisabled = false,
+  }) async {
     final globals = await globalRules();
     final overrides = await aquariumRules(aquariumId);
-    return _mergeRules(globals, overrides);
+    return _mergeRules(globals, overrides, includeDisabled: includeDisabled);
   }
 
   /// Реактивная версия [effectiveRules]: пересчитывается при изменении
   /// и умолчаний, и переопределений аквариума.
-  Stream<List<NotificationRule>> watchEffectiveRules(String aquariumId) {
+  Stream<List<NotificationRule>> watchEffectiveRules(
+    String aquariumId, {
+    bool includeDisabled = false,
+  }) {
     late StreamController<List<NotificationRule>> controller;
     StreamSubscription<List<NotificationRule>>? globalSub;
     StreamSubscription<List<NotificationRule>>? overrideSub;
@@ -87,7 +94,9 @@ extension NotificationRepo on AppDatabase {
 
     void emit() {
       if (!controller.isClosed) {
-        controller.add(_mergeRules(globals, overrides));
+        controller.add(
+          _mergeRules(globals, overrides, includeDisabled: includeDisabled),
+        );
       }
     }
 
@@ -112,14 +121,18 @@ extension NotificationRepo on AppDatabase {
 
   List<NotificationRule> _mergeRules(
     List<NotificationRule> globals,
-    List<NotificationRule> overrides,
-  ) {
+    List<NotificationRule> overrides, {
+    bool includeDisabled = false,
+  }) {
     final merged = <String, NotificationRule>{
       for (final g in globals) notificationRuleKey(g.category, g.target): g,
     };
     for (final o in overrides) {
       merged[notificationRuleKey(o.category, o.target)] = o;
     }
-    return merged.values.where((r) => r.enabled).toList();
+    final values = merged.values;
+    return includeDisabled
+        ? values.toList()
+        : values.where((r) => r.enabled).toList();
   }
 }

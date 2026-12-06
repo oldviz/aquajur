@@ -327,11 +327,11 @@ class _AquariumNotificationScreenState
           ),
           const SizedBox(height: 12),
           StreamBuilder<List<NotificationRule>>(
-            stream: widget.db.watchEffectiveRules(aid),
+            stream: widget.db.watchEffectiveRules(aid, includeDisabled: true),
             builder: (context, snap) {
               final rules = snap.data ?? [];
               if (rules.isEmpty) {
-                return _hint(cs, 'Включённых правил нет.');
+                return _hint(cs, 'Правил нет.');
               }
               return Column(
                 children: [
@@ -567,12 +567,15 @@ class _RuleEditorSheetState extends State<_RuleEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final mq = MediaQuery.of(context);
     return Padding(
       padding: EdgeInsets.only(
         left: 16,
         right: 16,
         top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        // Клавиатура + системная навигация, чтобы кнопка не уходила
+        // под навигационные кнопки Android.
+        bottom: mq.viewInsets.bottom + mq.viewPadding.bottom + 16,
       ),
       child: SingleChildScrollView(
         child: Column(
