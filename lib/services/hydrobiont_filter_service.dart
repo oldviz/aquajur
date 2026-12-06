@@ -9,7 +9,14 @@ import '../core/catalog.dart';
 /// (пользователь выключил все кнопки), поэтому наличие ключа в
 /// SharedPreferences проверяется отдельно, а не по пустоте списка.
 class HydrobiontFilterService extends ChangeNotifier {
-  static const _prefsKey = 'hydrobiont_visible_types';
+  static const _defaultPrefsKey = 'hydrobiont_visible_types';
+
+  final String _prefsKey;
+
+  /// [prefsKey] позволяет создать независимый фильтр с тем же поведением
+  /// (например, для Справочника), не смешивая состояние с обитателями.
+  HydrobiontFilterService({String prefsKey = _defaultPrefsKey})
+      : _prefsKey = prefsKey;
 
   Set<String> _enabled = Catalog.hydrobiontTypes.toSet();
   SharedPreferences? _prefs;

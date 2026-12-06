@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'database/app_database.dart';
 import 'services/auto_sync_service.dart';
+import 'services/encyclopedia_service.dart';
 import 'services/hydrobiont_filter_service.dart';
 import 'services/json_import_handler.dart';
 import 'services/screen_profile_service.dart';
@@ -56,6 +57,22 @@ Future<void> main() async {
     debugPrint('Ошибка инициализации фильтра обитателей: $e');
   }
 
+  // Справочник: записи из JSON-файлов assets/encyclopedia
+  final encyclopediaService = EncyclopediaService();
+  try {
+    await encyclopediaService.load();
+  } catch (e) {
+    debugPrint('Ошибка загрузки Справочника: $e');
+  }
+
+  // Независимый фильтр типов для Справочника
+  final encyclopediaFilterService = EncyclopediaFilterService();
+  try {
+    await encyclopediaFilterService.init();
+  } catch (e) {
+    debugPrint('Ошибка инициализации фильтра Справочника: $e');
+  }
+
   runApp(
     MultiProvider(
       providers: [
@@ -68,6 +85,12 @@ Future<void> main() async {
         ),
         ChangeNotifierProvider<HydrobiontFilterService>.value(
           value: hydrobiontFilterService,
+        ),
+        ChangeNotifierProvider<EncyclopediaService>.value(
+          value: encyclopediaService,
+        ),
+        ChangeNotifierProvider<EncyclopediaFilterService>.value(
+          value: encyclopediaFilterService,
         ),
         Provider<AppDatabase>.value(value: db),
       ],
