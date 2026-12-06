@@ -4215,6 +4215,486 @@ class SyncMetaCompanion extends UpdateCompanion<SyncMetaData> {
   }
 }
 
+class $NotificationRulesTable extends NotificationRules
+    with TableInfo<$NotificationRulesTable, NotificationRule> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NotificationRulesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _aquariumIdMeta =
+      const VerificationMeta('aquariumId');
+  @override
+  late final GeneratedColumn<String> aquariumId = GeneratedColumn<String>(
+      'aquarium_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _categoryMeta =
+      const VerificationMeta('category');
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+      'category', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _targetMeta = const VerificationMeta('target');
+  @override
+  late final GeneratedColumn<String> target = GeneratedColumn<String>(
+      'target', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _intervalDaysMeta =
+      const VerificationMeta('intervalDays');
+  @override
+  late final GeneratedColumn<int> intervalDays = GeneratedColumn<int>(
+      'interval_days', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _thresholdPercentMeta =
+      const VerificationMeta('thresholdPercent');
+  @override
+  late final GeneratedColumn<double> thresholdPercent = GeneratedColumn<double>(
+      'threshold_percent', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(30.0));
+  static const VerificationMeta _enabledMeta =
+      const VerificationMeta('enabled');
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+      'enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _deletedMeta =
+      const VerificationMeta('deleted');
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+      'deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        aquariumId,
+        category,
+        target,
+        intervalDays,
+        thresholdPercent,
+        enabled,
+        updatedAt,
+        deleted
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'notification_rules';
+  @override
+  VerificationContext validateIntegrity(Insertable<NotificationRule> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('aquarium_id')) {
+      context.handle(
+          _aquariumIdMeta,
+          aquariumId.isAcceptableOrUnknown(
+              data['aquarium_id']!, _aquariumIdMeta));
+    }
+    if (data.containsKey('category')) {
+      context.handle(_categoryMeta,
+          category.isAcceptableOrUnknown(data['category']!, _categoryMeta));
+    } else if (isInserting) {
+      context.missing(_categoryMeta);
+    }
+    if (data.containsKey('target')) {
+      context.handle(_targetMeta,
+          target.isAcceptableOrUnknown(data['target']!, _targetMeta));
+    } else if (isInserting) {
+      context.missing(_targetMeta);
+    }
+    if (data.containsKey('interval_days')) {
+      context.handle(
+          _intervalDaysMeta,
+          intervalDays.isAcceptableOrUnknown(
+              data['interval_days']!, _intervalDaysMeta));
+    } else if (isInserting) {
+      context.missing(_intervalDaysMeta);
+    }
+    if (data.containsKey('threshold_percent')) {
+      context.handle(
+          _thresholdPercentMeta,
+          thresholdPercent.isAcceptableOrUnknown(
+              data['threshold_percent']!, _thresholdPercentMeta));
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(_enabledMeta,
+          enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(_deletedMeta,
+          deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NotificationRule map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NotificationRule(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      aquariumId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}aquarium_id']),
+      category: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category'])!,
+      target: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}target'])!,
+      intervalDays: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}interval_days'])!,
+      thresholdPercent: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}threshold_percent'])!,
+      enabled: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}enabled'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      deleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}deleted'])!,
+    );
+  }
+
+  @override
+  $NotificationRulesTable createAlias(String alias) {
+    return $NotificationRulesTable(attachedDatabase, alias);
+  }
+}
+
+class NotificationRule extends DataClass
+    implements Insertable<NotificationRule> {
+  final String id;
+  final String? aquariumId;
+  final String category;
+  final String target;
+  final int intervalDays;
+  final double thresholdPercent;
+  final bool enabled;
+  final DateTime updatedAt;
+  final bool deleted;
+  const NotificationRule(
+      {required this.id,
+      this.aquariumId,
+      required this.category,
+      required this.target,
+      required this.intervalDays,
+      required this.thresholdPercent,
+      required this.enabled,
+      required this.updatedAt,
+      required this.deleted});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || aquariumId != null) {
+      map['aquarium_id'] = Variable<String>(aquariumId);
+    }
+    map['category'] = Variable<String>(category);
+    map['target'] = Variable<String>(target);
+    map['interval_days'] = Variable<int>(intervalDays);
+    map['threshold_percent'] = Variable<double>(thresholdPercent);
+    map['enabled'] = Variable<bool>(enabled);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['deleted'] = Variable<bool>(deleted);
+    return map;
+  }
+
+  NotificationRulesCompanion toCompanion(bool nullToAbsent) {
+    return NotificationRulesCompanion(
+      id: Value(id),
+      aquariumId: aquariumId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(aquariumId),
+      category: Value(category),
+      target: Value(target),
+      intervalDays: Value(intervalDays),
+      thresholdPercent: Value(thresholdPercent),
+      enabled: Value(enabled),
+      updatedAt: Value(updatedAt),
+      deleted: Value(deleted),
+    );
+  }
+
+  factory NotificationRule.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NotificationRule(
+      id: serializer.fromJson<String>(json['id']),
+      aquariumId: serializer.fromJson<String?>(json['aquariumId']),
+      category: serializer.fromJson<String>(json['category']),
+      target: serializer.fromJson<String>(json['target']),
+      intervalDays: serializer.fromJson<int>(json['intervalDays']),
+      thresholdPercent: serializer.fromJson<double>(json['thresholdPercent']),
+      enabled: serializer.fromJson<bool>(json['enabled']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'aquariumId': serializer.toJson<String?>(aquariumId),
+      'category': serializer.toJson<String>(category),
+      'target': serializer.toJson<String>(target),
+      'intervalDays': serializer.toJson<int>(intervalDays),
+      'thresholdPercent': serializer.toJson<double>(thresholdPercent),
+      'enabled': serializer.toJson<bool>(enabled),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deleted': serializer.toJson<bool>(deleted),
+    };
+  }
+
+  NotificationRule copyWith(
+          {String? id,
+          Value<String?> aquariumId = const Value.absent(),
+          String? category,
+          String? target,
+          int? intervalDays,
+          double? thresholdPercent,
+          bool? enabled,
+          DateTime? updatedAt,
+          bool? deleted}) =>
+      NotificationRule(
+        id: id ?? this.id,
+        aquariumId: aquariumId.present ? aquariumId.value : this.aquariumId,
+        category: category ?? this.category,
+        target: target ?? this.target,
+        intervalDays: intervalDays ?? this.intervalDays,
+        thresholdPercent: thresholdPercent ?? this.thresholdPercent,
+        enabled: enabled ?? this.enabled,
+        updatedAt: updatedAt ?? this.updatedAt,
+        deleted: deleted ?? this.deleted,
+      );
+  NotificationRule copyWithCompanion(NotificationRulesCompanion data) {
+    return NotificationRule(
+      id: data.id.present ? data.id.value : this.id,
+      aquariumId:
+          data.aquariumId.present ? data.aquariumId.value : this.aquariumId,
+      category: data.category.present ? data.category.value : this.category,
+      target: data.target.present ? data.target.value : this.target,
+      intervalDays: data.intervalDays.present
+          ? data.intervalDays.value
+          : this.intervalDays,
+      thresholdPercent: data.thresholdPercent.present
+          ? data.thresholdPercent.value
+          : this.thresholdPercent,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotificationRule(')
+          ..write('id: $id, ')
+          ..write('aquariumId: $aquariumId, ')
+          ..write('category: $category, ')
+          ..write('target: $target, ')
+          ..write('intervalDays: $intervalDays, ')
+          ..write('thresholdPercent: $thresholdPercent, ')
+          ..write('enabled: $enabled, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, aquariumId, category, target,
+      intervalDays, thresholdPercent, enabled, updatedAt, deleted);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NotificationRule &&
+          other.id == this.id &&
+          other.aquariumId == this.aquariumId &&
+          other.category == this.category &&
+          other.target == this.target &&
+          other.intervalDays == this.intervalDays &&
+          other.thresholdPercent == this.thresholdPercent &&
+          other.enabled == this.enabled &&
+          other.updatedAt == this.updatedAt &&
+          other.deleted == this.deleted);
+}
+
+class NotificationRulesCompanion extends UpdateCompanion<NotificationRule> {
+  final Value<String> id;
+  final Value<String?> aquariumId;
+  final Value<String> category;
+  final Value<String> target;
+  final Value<int> intervalDays;
+  final Value<double> thresholdPercent;
+  final Value<bool> enabled;
+  final Value<DateTime> updatedAt;
+  final Value<bool> deleted;
+  final Value<int> rowid;
+  const NotificationRulesCompanion({
+    this.id = const Value.absent(),
+    this.aquariumId = const Value.absent(),
+    this.category = const Value.absent(),
+    this.target = const Value.absent(),
+    this.intervalDays = const Value.absent(),
+    this.thresholdPercent = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NotificationRulesCompanion.insert({
+    required String id,
+    this.aquariumId = const Value.absent(),
+    required String category,
+    required String target,
+    required int intervalDays,
+    this.thresholdPercent = const Value.absent(),
+    this.enabled = const Value.absent(),
+    required DateTime updatedAt,
+    this.deleted = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        category = Value(category),
+        target = Value(target),
+        intervalDays = Value(intervalDays),
+        updatedAt = Value(updatedAt);
+  static Insertable<NotificationRule> custom({
+    Expression<String>? id,
+    Expression<String>? aquariumId,
+    Expression<String>? category,
+    Expression<String>? target,
+    Expression<int>? intervalDays,
+    Expression<double>? thresholdPercent,
+    Expression<bool>? enabled,
+    Expression<DateTime>? updatedAt,
+    Expression<bool>? deleted,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (aquariumId != null) 'aquarium_id': aquariumId,
+      if (category != null) 'category': category,
+      if (target != null) 'target': target,
+      if (intervalDays != null) 'interval_days': intervalDays,
+      if (thresholdPercent != null) 'threshold_percent': thresholdPercent,
+      if (enabled != null) 'enabled': enabled,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deleted != null) 'deleted': deleted,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NotificationRulesCompanion copyWith(
+      {Value<String>? id,
+      Value<String?>? aquariumId,
+      Value<String>? category,
+      Value<String>? target,
+      Value<int>? intervalDays,
+      Value<double>? thresholdPercent,
+      Value<bool>? enabled,
+      Value<DateTime>? updatedAt,
+      Value<bool>? deleted,
+      Value<int>? rowid}) {
+    return NotificationRulesCompanion(
+      id: id ?? this.id,
+      aquariumId: aquariumId ?? this.aquariumId,
+      category: category ?? this.category,
+      target: target ?? this.target,
+      intervalDays: intervalDays ?? this.intervalDays,
+      thresholdPercent: thresholdPercent ?? this.thresholdPercent,
+      enabled: enabled ?? this.enabled,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deleted: deleted ?? this.deleted,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (aquariumId.present) {
+      map['aquarium_id'] = Variable<String>(aquariumId.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (target.present) {
+      map['target'] = Variable<String>(target.value);
+    }
+    if (intervalDays.present) {
+      map['interval_days'] = Variable<int>(intervalDays.value);
+    }
+    if (thresholdPercent.present) {
+      map['threshold_percent'] = Variable<double>(thresholdPercent.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotificationRulesCompanion(')
+          ..write('id: $id, ')
+          ..write('aquariumId: $aquariumId, ')
+          ..write('category: $category, ')
+          ..write('target: $target, ')
+          ..write('intervalDays: $intervalDays, ')
+          ..write('thresholdPercent: $thresholdPercent, ')
+          ..write('enabled: $enabled, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4231,6 +4711,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $HydrobiontsTable hydrobionts = $HydrobiontsTable(this);
   late final $NotesTable notes = $NotesTable(this);
   late final $SyncMetaTable syncMeta = $SyncMetaTable(this);
+  late final $NotificationRulesTable notificationRules =
+      $NotificationRulesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4245,7 +4727,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         maintenanceRecords,
         hydrobionts,
         notes,
-        syncMeta
+        syncMeta,
+        notificationRules
       ];
 }
 
@@ -7774,6 +8257,249 @@ typedef $$SyncMetaTableProcessedTableManager = ProcessedTableManager<
     (SyncMetaData, BaseReferences<_$AppDatabase, $SyncMetaTable, SyncMetaData>),
     SyncMetaData,
     PrefetchHooks Function()>;
+typedef $$NotificationRulesTableCreateCompanionBuilder
+    = NotificationRulesCompanion Function({
+  required String id,
+  Value<String?> aquariumId,
+  required String category,
+  required String target,
+  required int intervalDays,
+  Value<double> thresholdPercent,
+  Value<bool> enabled,
+  required DateTime updatedAt,
+  Value<bool> deleted,
+  Value<int> rowid,
+});
+typedef $$NotificationRulesTableUpdateCompanionBuilder
+    = NotificationRulesCompanion Function({
+  Value<String> id,
+  Value<String?> aquariumId,
+  Value<String> category,
+  Value<String> target,
+  Value<int> intervalDays,
+  Value<double> thresholdPercent,
+  Value<bool> enabled,
+  Value<DateTime> updatedAt,
+  Value<bool> deleted,
+  Value<int> rowid,
+});
+
+class $$NotificationRulesTableFilterComposer
+    extends Composer<_$AppDatabase, $NotificationRulesTable> {
+  $$NotificationRulesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get aquariumId => $composableBuilder(
+      column: $table.aquariumId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get category => $composableBuilder(
+      column: $table.category, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get target => $composableBuilder(
+      column: $table.target, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get intervalDays => $composableBuilder(
+      column: $table.intervalDays, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get thresholdPercent => $composableBuilder(
+      column: $table.thresholdPercent,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get enabled => $composableBuilder(
+      column: $table.enabled, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get deleted => $composableBuilder(
+      column: $table.deleted, builder: (column) => ColumnFilters(column));
+}
+
+class $$NotificationRulesTableOrderingComposer
+    extends Composer<_$AppDatabase, $NotificationRulesTable> {
+  $$NotificationRulesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get aquariumId => $composableBuilder(
+      column: $table.aquariumId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get category => $composableBuilder(
+      column: $table.category, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get target => $composableBuilder(
+      column: $table.target, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get intervalDays => $composableBuilder(
+      column: $table.intervalDays,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get thresholdPercent => $composableBuilder(
+      column: $table.thresholdPercent,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get enabled => $composableBuilder(
+      column: $table.enabled, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get deleted => $composableBuilder(
+      column: $table.deleted, builder: (column) => ColumnOrderings(column));
+}
+
+class $$NotificationRulesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NotificationRulesTable> {
+  $$NotificationRulesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get aquariumId => $composableBuilder(
+      column: $table.aquariumId, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get target =>
+      $composableBuilder(column: $table.target, builder: (column) => column);
+
+  GeneratedColumn<int> get intervalDays => $composableBuilder(
+      column: $table.intervalDays, builder: (column) => column);
+
+  GeneratedColumn<double> get thresholdPercent => $composableBuilder(
+      column: $table.thresholdPercent, builder: (column) => column);
+
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
+}
+
+class $$NotificationRulesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $NotificationRulesTable,
+    NotificationRule,
+    $$NotificationRulesTableFilterComposer,
+    $$NotificationRulesTableOrderingComposer,
+    $$NotificationRulesTableAnnotationComposer,
+    $$NotificationRulesTableCreateCompanionBuilder,
+    $$NotificationRulesTableUpdateCompanionBuilder,
+    (
+      NotificationRule,
+      BaseReferences<_$AppDatabase, $NotificationRulesTable, NotificationRule>
+    ),
+    NotificationRule,
+    PrefetchHooks Function()> {
+  $$NotificationRulesTableTableManager(
+      _$AppDatabase db, $NotificationRulesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NotificationRulesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NotificationRulesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NotificationRulesTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String?> aquariumId = const Value.absent(),
+            Value<String> category = const Value.absent(),
+            Value<String> target = const Value.absent(),
+            Value<int> intervalDays = const Value.absent(),
+            Value<double> thresholdPercent = const Value.absent(),
+            Value<bool> enabled = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<bool> deleted = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              NotificationRulesCompanion(
+            id: id,
+            aquariumId: aquariumId,
+            category: category,
+            target: target,
+            intervalDays: intervalDays,
+            thresholdPercent: thresholdPercent,
+            enabled: enabled,
+            updatedAt: updatedAt,
+            deleted: deleted,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            Value<String?> aquariumId = const Value.absent(),
+            required String category,
+            required String target,
+            required int intervalDays,
+            Value<double> thresholdPercent = const Value.absent(),
+            Value<bool> enabled = const Value.absent(),
+            required DateTime updatedAt,
+            Value<bool> deleted = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              NotificationRulesCompanion.insert(
+            id: id,
+            aquariumId: aquariumId,
+            category: category,
+            target: target,
+            intervalDays: intervalDays,
+            thresholdPercent: thresholdPercent,
+            enabled: enabled,
+            updatedAt: updatedAt,
+            deleted: deleted,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$NotificationRulesTable, NotificationRule>(
+                        table),
+                    BaseReferences<_$AppDatabase, $NotificationRulesTable,
+                        NotificationRule>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$NotificationRulesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $NotificationRulesTable,
+    NotificationRule,
+    $$NotificationRulesTableFilterComposer,
+    $$NotificationRulesTableOrderingComposer,
+    $$NotificationRulesTableAnnotationComposer,
+    $$NotificationRulesTableCreateCompanionBuilder,
+    $$NotificationRulesTableUpdateCompanionBuilder,
+    (
+      NotificationRule,
+      BaseReferences<_$AppDatabase, $NotificationRulesTable, NotificationRule>
+    ),
+    NotificationRule,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7799,4 +8525,6 @@ class $AppDatabaseManager {
       $$NotesTableTableManager(_db, _db.notes);
   $$SyncMetaTableTableManager get syncMeta =>
       $$SyncMetaTableTableManager(_db, _db.syncMeta);
+  $$NotificationRulesTableTableManager get notificationRules =>
+      $$NotificationRulesTableTableManager(_db, _db.notificationRules);
 }

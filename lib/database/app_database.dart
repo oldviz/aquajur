@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import 'connection_native.dart'
     if (dart.library.js_interop) 'connection_web.dart';
 import '../core/catalog.dart';
+import '../core/notifications.dart';
 import '../core/util.dart';
 import 'tables.dart';
 
@@ -17,6 +18,7 @@ part 'db_fertilizers.dart';
 part 'db_maintenance.dart';
 part 'db_hydrobionts.dart';
 part 'db_notes.dart';
+part 'db_notifications.dart';
 
 @DriftDatabase(
   tables: [
@@ -30,6 +32,7 @@ part 'db_notes.dart';
     Hydrobionts,
     Notes,
     SyncMeta,
+    NotificationRules,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -42,8 +45,9 @@ class AppDatabase extends _$AppDatabase {
   /// 16 — снова ОДИН тест «pH: Кислотность»; диапазоны выбираются
   ///      переключателем внутри теста, отдельные типы pH удалены,
   ///      их измерения перенесены на единый pH.
+  /// 17 — таблица правил напоминаний (NotificationRules).
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   /// Имя единого теста pH. Должно совпадать с Catalog.
   static const String phTypeName = 'pH: Кислотность';
@@ -61,6 +65,7 @@ class AppDatabase extends _$AppDatabase {
         onCreate: (m) async {
           await m.createAll();
           await seedDefaults();
+          await seedNotificationDefaults();
         },
         onUpgrade: (m, from, to) async {
           if (from < 13) {
@@ -164,6 +169,11 @@ class AppDatabase extends _$AppDatabase {
                 updatedAt: Value(now),
               ),
             );
+          }
+
+          if (from < 17) {
+            await m.create(notificationRules);
+            await seedNotificationDefaults();
           }
         },
       );

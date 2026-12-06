@@ -141,3 +141,24 @@ class SyncMeta extends Table {
   @override
   Set<Column> get primaryKey => {key};
 }
+
+/// Правила напоминаний. [aquariumId] == null — глобальное умолчание,
+/// иначе — переопределение/добавление для конкретного аквариума.
+/// [category]: maintenance | tests | fertilizers.
+/// [target]: конкретный тип события, '*' — вся группа,
+/// '@each' — каждый тип отдельно (для тестов).
+class NotificationRules extends Table {
+  TextColumn get id => text()();
+  TextColumn get aquariumId => text().nullable()();
+  TextColumn get category => text()();
+  TextColumn get target => text()();
+  IntColumn get intervalDays => integer()();
+  RealColumn get thresholdPercent =>
+      real().withDefault(const Constant(30.0))();
+  BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
