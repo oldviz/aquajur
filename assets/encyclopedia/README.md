@@ -55,7 +55,8 @@
 ## Как добавить запись
 
 1. Создайте `assets/encyclopedia/<имя>.json` по образцу выше.
-2. Положите фото в `assets/encyclopedia/photos/` (jpg/png).
+2. Положите фото в `assets/encyclopedia/photos/`. Поддерживаются
+   **jpg, png, webp, gif** (Flutter декодирует их из коробки).
 3. Пересоберите приложение — запись появится в Справочнике.
 
 Файлы `neon.json` и `anubias.json` — рабочие примеры.

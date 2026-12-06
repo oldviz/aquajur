@@ -263,6 +263,8 @@ class _AquariumDetailScreenState extends State<AquariumDetailScreen>
                 child: TabBar(
                   controller: _tabController,
                   isScrollable: true,
+                  // start, а не startOffset: последний добавляет 52 px слева.
+                  tabAlignment: TabAlignment.start,
                   padding: EdgeInsets.zero,
                   indicatorColor: colorScheme.primary,
                   labelColor: colorScheme.primary,

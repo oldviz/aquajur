@@ -347,12 +347,21 @@ class _SpeciesTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    species.type,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                  // Латинское название под русским; тип показывает
+                  // пиктограмма. Строка зарезервирована и без латыни,
+                  // чтобы список был ровным.
+                  SizedBox(
+                    height: 14,
+                    child: Text(
+                      species.latin ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontStyle: FontStyle.italic,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                 ],
               ),

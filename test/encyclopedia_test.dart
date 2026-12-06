@@ -106,6 +106,9 @@ void main() {
       expect(find.text('Показать всё'), findsNothing);
       expect(find.text('шт'), findsNothing);
       expect(find.text('Видов: 3'), findsOneWidget);
+      // Под названием — латынь, а не тип (тип показывает пиктограмма).
+      expect(find.text('Paracheirodon spp.'), findsOneWidget);
+      expect(find.text('Рыбы'), findsNothing);
 
       final a = tester.getTopLeft(find.text('Анубиас')).dy;
       final v = tester.getTopLeft(find.text('Вишня')).dy;
@@ -164,6 +167,34 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Фото пока нет'), findsOneWidget);
+    });
+
+    testWidgets('много подвидов — выпадающий список вместо чипов',
+        (tester) async {
+      final s = EncyclopediaSpecies(
+        id: 'many',
+        name: 'Вид',
+        type: 'Рыбы',
+        variants: List.generate(
+          5,
+          (i) => EncyclopediaVariant(name: 'Подвид $i'),
+        ),
+      );
+      await tester.pumpWidget(MaterialApp(
+        home: EncyclopediaSpeciesScreen(species: s),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(find.byType(DropdownButton<int>), findsOneWidget);
+
+      // Выбор подвида через список меняет значения.
+      await tester.tap(find.byType(DropdownButton<int>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Подвид 2').last);
+      await tester.pumpAndSettle();
+      // Заголовок статьи и выбранный пункт списка.
+      expect(find.text('Подвид 2'), findsNWidgets(2));
     });
   });
 }

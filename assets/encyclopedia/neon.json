@@ -7,6 +7,10 @@
   "kh": "1–5 °dKH",
   "ph": "5.5–7.5",
   "size": "до 4 см",
+  "photos": [
+    { "src": "photos/neon_1.png", "caption": "Неон голубой (Paracheirodon innesi)" },
+    { "src": "photos/neon_2.jpg", "caption": "Неон стайка" }
+  ],
   "description": "Мелкая стайная рыбка. Держать группой от 6–8 особей. Мирная, подходит для общих аквариумов с некрупными соседями.",
   "variants": [
     {
@@ -20,7 +24,10 @@
       "name": "Чёрный неон",
       "latin": "Hyphessobrycon herbertaxelrodi",
       "size": "до 5 см",
-      "description": "Тёмная продольная полоса с светлой каймой. Выносливее красного неона."
+      "description": "Тёмная продольная полоса с светлой каймой. Выносливее красного неона.",
+      "photos": [
+        { "src": "photos/neon_b_1.png", "caption": "Неон чёрный" }
+      ]
     }
   ]
 }
