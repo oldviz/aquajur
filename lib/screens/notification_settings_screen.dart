@@ -8,6 +8,7 @@ import '../core/util.dart';
 import '../database/app_database.dart';
 import '../services/notification_scheduler.dart';
 import '../services/notification_service.dart';
+import '../services/reminder_engine.dart';
 
 /// Человекочитаемая подпись правила.
 String notificationRuleLabel(
@@ -150,6 +151,49 @@ class _NotificationSettingsScreenState
             style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
+          _sectionHeader(cs, 'Ближайшие срабатывания'),
+          const SizedBox(height: 8),
+          FutureBuilder<List<ReminderDue>>(
+            future: service.computeDueReminders(),
+            builder: (context, snap) {
+              if (!service.globalEnabled) {
+                return _hint(cs, 'Уведомления выключены — ничего не запланировано.');
+              }
+              final dues = snap.data ?? [];
+              if (dues.isEmpty) {
+                return _hint(cs, 'Нет активных напоминаний.');
+              }
+              final now = DateTime.now();
+              return Column(
+                children: [
+                  for (final d in dues)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${d.aquariumName} · ${d.label}',
+                              style:
+                                  TextStyle(fontSize: 12, color: cs.onSurface),
+                            ),
+                          ),
+                          Text(
+                            _fmt(nextReminderOccurrence(
+                                d.dueDate, service.hour, service.minute, now)),
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: cs.primary),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 16),
           _sectionHeader(cs, 'По умолчанию (для всех аквариумов)'),
           const SizedBox(height: 8),
           StreamBuilder<List<NotificationRule>>(
@@ -253,6 +297,10 @@ class _NotificationSettingsScreenState
           ),
         ],
       );
+
+  String _fmt(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')} '
+      '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
   Widget _hint(ColorScheme cs, String text) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
