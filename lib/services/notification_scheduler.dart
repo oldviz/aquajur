@@ -101,6 +101,27 @@ class NotificationScheduler {
     await ios?.requestPermissions(alert: true, badge: true, sound: true);
   }
 
+  /// Немедленное тестовое уведомление — проверить разрешения, канал
+  /// и шторку, не дожидаясь срока напоминания.
+  Future<void> sendTestNotification() async {
+    await requestPermissions();
+    await _plugin.show(
+      id: 0,
+      title: 'Тестовое уведомление',
+      body: 'Если вы это видите — уведомления работают.',
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channelId,
+          _channelName,
+          channelDescription: 'Напоминания о подменах воды и тестах',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+        iOS: DarwinNotificationDetails(),
+      ),
+    );
+  }
+
   void _debouncedReschedule() {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 600), () => reschedule());

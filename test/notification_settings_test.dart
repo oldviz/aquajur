@@ -69,6 +69,11 @@ void main() {
   }
 
   testWidgets('умолчания и аквариум отображаются', (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await makeAquarium();
     await tester.pumpWidget(wrap(NotificationSettingsScreen(db: db)));
     await settle(tester);

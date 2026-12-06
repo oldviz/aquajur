@@ -132,6 +132,23 @@ class _NotificationSettingsScreenState
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _pickTime(service),
           ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () =>
+                  context.read<NotificationScheduler>().sendTestNotification(),
+              icon: const Icon(Icons.notifications_active_outlined, size: 18),
+              label: const Text('Проверить уведомление'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Интервал — в днях после последнего действия; напоминание '
+            'приходит в указанное время суток. Для аквариума без тестов '
+            'срок считается от даты его создания.',
+            style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+          ),
           const SizedBox(height: 16),
           _sectionHeader(cs, 'По умолчанию (для всех аквариумов)'),
           const SizedBox(height: 8),
