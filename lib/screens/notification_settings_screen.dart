@@ -153,6 +153,25 @@ class _NotificationSettingsScreenState
           const SizedBox(height: 16),
           _sectionHeader(cs, 'Ближайшие срабатывания'),
           const SizedBox(height: 8),
+          FutureBuilder<int>(
+            future: context.read<NotificationScheduler>().pendingAlarmCount(),
+            builder: (context, snap) {
+              final n = snap.data;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  n == null
+                      ? 'Будильников в системе: …'
+                      : 'Будильников зарегистрировано в системе: $n',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: (n ?? 0) > 0 ? cs.primary : cs.error,
+                  ),
+                ),
+              );
+            },
+          ),
           FutureBuilder<List<ReminderDue>>(
             future: service.computeDueReminders(),
             builder: (context, snap) {

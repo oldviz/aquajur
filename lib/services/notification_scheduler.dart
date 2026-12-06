@@ -131,6 +131,14 @@ class NotificationScheduler {
     _debounce = Timer(const Duration(milliseconds: 600), () => reschedule());
   }
 
+  /// Сколько будильников реально зарегистрировано в системе сейчас.
+  /// Диагностика: если >0, но уведомления не приходят — их глушит
+  /// система (MIUI и т.п.); если 0 — планирование не сработало.
+  Future<int> pendingAlarmCount() async {
+    final pending = await _plugin.pendingNotificationRequests();
+    return pending.length;
+  }
+
   /// Отменяет все запланированные и ставит заново по текущим данным.
   Future<void> reschedule() async {
     if (!_initialized) return;
