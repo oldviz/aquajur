@@ -96,6 +96,10 @@ class NotificationScheduler {
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     await android?.requestNotificationsPermission();
+    // Разрешение на точные будильники (Android 12+): без него система
+    // может откладывать напоминания. На 13+ с USE_EXACT_ALARM выдаётся
+    // автоматически, на 12 откроется системный экран настройки.
+    await android?.requestExactAlarmsPermission();
     final ios = _plugin.resolvePlatformSpecificImplementation<
         IOSFlutterLocalNotificationsPlugin>();
     await ios?.requestPermissions(alert: true, badge: true, sound: true);
@@ -140,6 +144,16 @@ class NotificationScheduler {
     final minute = service.minute;
     final now = tz.TZDateTime.now(tz.local);
 
+    // Точные будильники гарантируют срабатывание в заданное время;
+    // неточные система может отложить (Doze). Если разрешение на
+    // точные не выдано — запасной неточный режим.
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    final canExact = await android?.canScheduleExactNotifications() ?? false;
+    final mode = canExact
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
+
     final byAquarium = <String, List<ReminderDue>>{};
     for (final d in dues) {
       byAquarium.putIfAbsent(d.aquariumId, () => []).add(d);
@@ -159,7 +173,7 @@ class NotificationScheduler {
           body: _body(d),
           scheduledDate: when,
           notificationDetails: _details(aqId, summary: false),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: mode,
           matchDateTimeComponents: DateTimeComponents.time,
           payload: aqId,
         );
@@ -172,7 +186,7 @@ class NotificationScheduler {
         body: '${list.first.aquariumName}: ${_summaryText(list)}',
         scheduledDate: earliest!,
         notificationDetails: _details(aqId, summary: true),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: mode,
         matchDateTimeComponents: DateTimeComponents.time,
         payload: aqId,
       );
