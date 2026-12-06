@@ -7,8 +7,10 @@ import '../core/app_theme.dart';
 import '../core/build_info.dart';
 import '../database/app_database.dart';
 import '../services/screen_profile_service.dart';
+import '../services/notification_service.dart';
 import '../services/theme_service.dart';
 import 'ha_global_settings_screen.dart';
+import 'notification_settings_screen.dart';
 import 'sync_settings_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -129,6 +131,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // из других мест приложения.
     context.watch<ThemeService?>();
     context.watch<ScreenProfileService?>();
+    final notifService = context.watch<NotificationService?>();
 
     final cs = Theme.of(context).colorScheme;
 
@@ -222,6 +225,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     : 'Последняя: ${_fmtSyncTime(_lastSync)}',
                 active: (_syncUrl ?? '').trim().isNotEmpty,
                 onTap: () => _open(SyncSettingsScreen(db: widget.db)),
+              ),
+              const SizedBox(height: 10),
+              _navCard(
+                cs,
+                icon: Icons.notifications_outlined,
+                title: 'Уведомления',
+                subtitle: (notifService?.globalEnabled ?? false)
+                    ? 'Напоминания о подменах и тестах включены'
+                    : 'Напоминания выключены',
+                active: notifService?.globalEnabled ?? false,
+                onTap: () => _open(NotificationSettingsScreen(db: widget.db)),
               ),
               const SizedBox(height: 10),
               _navCard(

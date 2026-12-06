@@ -83,6 +83,14 @@ Future<void> main() async {
     debugPrint('Ошибка инициализации уведомлений: $e');
   }
 
+  // Планировщик локальных напоминаний (создаётся до runApp, чтобы
+  // быть доступным через Provider экрану настроек уведомлений).
+  final notificationScheduler = NotificationScheduler(
+    service: notificationService,
+    db: db,
+    navigatorKey: navigatorKey,
+  );
+
   runApp(
     MultiProvider(
       providers: [
@@ -105,6 +113,7 @@ Future<void> main() async {
         ChangeNotifierProvider<NotificationService>.value(
           value: notificationService,
         ),
+        Provider<NotificationScheduler>.value(value: notificationScheduler),
         Provider<AppDatabase>.value(value: db),
       ],
       child: AquariumApp(
@@ -117,12 +126,7 @@ Future<void> main() async {
   // Обработчик импорта JSON из внешних приложений
   JsonImportHandler(db: db, navigatorKey: navigatorKey).start();
 
-  // Планировщик локальных напоминаний (подмены, тесты)
-  final notificationScheduler = NotificationScheduler(
-    service: notificationService,
-    db: db,
-    navigatorKey: navigatorKey,
-  );
+  // Запуск планировщика напоминаний (после runApp — нужен navigator).
   unawaited(notificationScheduler.init());
 
   // Автоматическая синхронизация (если сервер настроен в настройках)

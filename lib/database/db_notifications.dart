@@ -73,6 +73,47 @@ extension NotificationRepo on AppDatabase {
   Future<List<NotificationRule>> effectiveRules(String aquariumId) async {
     final globals = await globalRules();
     final overrides = await aquariumRules(aquariumId);
+    return _mergeRules(globals, overrides);
+  }
+
+  /// Реактивная версия [effectiveRules]: пересчитывается при изменении
+  /// и умолчаний, и переопределений аквариума.
+  Stream<List<NotificationRule>> watchEffectiveRules(String aquariumId) {
+    late StreamController<List<NotificationRule>> controller;
+    StreamSubscription<List<NotificationRule>>? globalSub;
+    StreamSubscription<List<NotificationRule>>? overrideSub;
+    var globals = <NotificationRule>[];
+    var overrides = <NotificationRule>[];
+
+    void emit() {
+      if (!controller.isClosed) {
+        controller.add(_mergeRules(globals, overrides));
+      }
+    }
+
+    controller = StreamController<List<NotificationRule>>(
+      onListen: () {
+        globalSub = watchGlobalRules().listen((g) {
+          globals = g;
+          emit();
+        });
+        overrideSub = watchAquariumRules(aquariumId).listen((o) {
+          overrides = o;
+          emit();
+        });
+      },
+      onCancel: () {
+        globalSub?.cancel();
+        overrideSub?.cancel();
+      },
+    );
+    return controller.stream;
+  }
+
+  List<NotificationRule> _mergeRules(
+    List<NotificationRule> globals,
+    List<NotificationRule> overrides,
+  ) {
     final merged = <String, NotificationRule>{
       for (final g in globals) notificationRuleKey(g.category, g.target): g,
     };
