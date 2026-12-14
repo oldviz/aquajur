@@ -16,10 +16,14 @@ class EventTabView<T> extends StatefulWidget {
   // Если true, в режиме "По дням" сортируем по дате (новые сверху), игнорируя getItemLabel.
   final bool sortByDateInDailyView;
 
-  /// Принудительная дата для навигации. 
+  /// Принудительная дата для навигации.
   /// Если задан, виджет переключится на эту дату сразу после создания или обновления.
   /// Родитель должен сбросить это значение в null после применения, чтобы избежать повторных срабатываний.
   final DateTime? forcedDate;
+
+  /// Колбэк «поделиться записями за выбранный день». Если задан,
+  /// в шапке навигации (в режиме одного дня) появляется кнопка.
+  final void Function(DateTime day)? onShareDay;
 
   const EventTabView({
     super.key,
@@ -32,6 +36,7 @@ class EventTabView<T> extends StatefulWidget {
     required this.onShowAllChanged,
     this.sortByDateInDailyView = false,
     this.forcedDate,
+    this.onShareDay,
   });
 
   @override
@@ -422,14 +427,18 @@ class _EventTabViewState<T> extends State<EventTabView<T>> {
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  _headerTitle,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 17,
-                    color: cs.primary,
-                    decoration: TextDecoration.underline,
-                    decorationColor: cs.primary,
+                Flexible(
+                  child: Text(
+                    _headerTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 17,
+                      color: cs.primary,
+                      decoration: TextDecoration.underline,
+                      decorationColor: cs.primary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -452,10 +461,25 @@ class _EventTabViewState<T> extends State<EventTabView<T>> {
           leftArrow,
           centerPart,
           rightArrow,
-          
+
+          // «Поделиться» — только в режиме одного дня и только если
+          // вкладка передала колбэк (например, вкладка тестов).
+          if (!widget.showAll && widget.onShareDay != null)
+            IconButton(
+              icon: Icon(Icons.share, size: 18, color: cs.primary),
+              tooltip: 'Поделиться записями за день',
+              visualDensity: VisualDensity.compact,
+              constraints:
+                  const BoxConstraints.tightFor(width: 32, height: 32),
+              padding: EdgeInsets.zero,
+              onPressed: _selectedDate == null
+                  ? null
+                  : () => widget.onShareDay!(_selectedDate!),
+            ),
+
           const SizedBox(width: 4),
           SizedBox(
-            width: 135,
+            width: widget.onShareDay == null ? 135 : 128,
             child: Row(
               children: [
                 Expanded(

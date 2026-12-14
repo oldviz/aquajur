@@ -1,5 +1,7 @@
 // lib/screens/tabs/tests_tab.dart
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../core/catalog.dart';
 import '../../database/app_database.dart';
 import '../../services/active_test_manager.dart';
@@ -122,6 +124,38 @@ class TestsTabState extends State<TestsTab> {
         _forcedDate = newDate;
       });
     }
+  }
+
+  /// Пересылает все тесты за выбранный день текстом: заголовок
+  /// (аквариум и дата), далее одна строка — один тест. Фильтр по типу
+  /// не учитывается: делятся все тесты дня.
+  Future<void> _shareDay(
+    DateTime day,
+    List<WaterTestWithTypeName> allItems,
+  ) async {
+    final items = allItems
+        .where((i) {
+          final d = i.test.testDate;
+          return d.year == day.year &&
+              d.month == day.month &&
+              d.day == day.day;
+        })
+        .toList()
+      ..sort((a, b) =>
+          a.typeName.toLowerCase().compareTo(b.typeName.toLowerCase()));
+    if (items.isEmpty) return;
+
+    final aquarium = await widget.db.getAquariumById(widget.aquariumId);
+    final dateStr = DateFormat('dd.MM.yyyy').format(day);
+    final buffer =
+        StringBuffer('${aquarium?.name ?? 'Аквариум'} — тесты воды за $dateStr');
+    for (final item in items) {
+      final parts = Catalog.splitTypeLabel(item.typeName);
+      final label =
+          parts.name.isEmpty ? parts.code : '${parts.code} (${parts.name})';
+      buffer.write('\n$label: ${item.test.value}');
+    }
+    await SharePlus.instance.share(ShareParams(text: buffer.toString()));
   }
 
   /// Открывает экран графика истории конкретного теста
@@ -292,6 +326,7 @@ class TestsTabState extends State<TestsTab> {
                     getDate: (item) => item.test.testDate,
                     getItemLabel: (item) => item.typeName,
                     forcedDate: _forcedDate,
+                    onShareDay: (day) => _shareDay(day, allHistoryItems),
                     itemBuilder: (ctx, item) {
                       final parts = Catalog.splitTypeLabel(item.typeName);
                       return CompactEventTile(
