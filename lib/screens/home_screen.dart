@@ -1,5 +1,7 @@
 // lib/screens/home_screen.dart
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../database/app_database.dart';
 import '../services/ui_refresh_signal.dart';
 import '../services/ha_service.dart';
@@ -17,6 +19,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  /// Порядок плиток (id аквариумов), сохранённый пользователем
+  /// перетаскиванием. null — порядок ещё не загружен/не задан.
+  static const _kTileOrder = 'home_tile_order';
+
   Map<String, double?> _temperatures = {};
   Map<String, List<AquariumLight>> _lights = {};
   Map<String, Map<String, bool>> _lightStates = {};
@@ -24,15 +30,70 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _globalHaToken;
   bool _isRefreshing = false;
   late final Stream<List<AquariumTileData>> _tilesStream;
+  List<String>? _tileOrder;
+  List<AquariumTileData> _latestTiles = const [];
 
   @override
   void initState() {
     super.initState();
     _tilesStream = widget.db.watchTiles();
     UiRefreshSignal.instance.addListener(_onExternalRefresh);
+    SharedPreferences.getInstance().then((prefs) {
+      if (!mounted) return;
+      setState(() => _tileOrder = prefs.getStringList(_kTileOrder));
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshHaStates();
     });
+  }
+
+  /// Накладывает сохранённый порядок на список из БД: сначала плитки
+  /// в сохранённой последовательности, новые аквариумы — в конец.
+  List<AquariumTileData> _orderedTiles(List<AquariumTileData> tiles) {
+    final order = _tileOrder;
+    if (order == null) return tiles;
+    final byId = {for (final t in tiles) t.aquarium.id: t};
+    final result = <AquariumTileData>[];
+    for (final id in order) {
+      final t = byId.remove(id);
+      if (t != null) result.add(t);
+    }
+    result.addAll(byId.values);
+    return result;
+  }
+
+  /// Переставляет плитку с позиции from на позицию to и запоминает
+  /// новый порядок.
+  Future<void> _moveTile(int from, int to) async {
+    final tiles = _orderedTiles(_latestTiles);
+    if (from == to ||
+        from < 0 ||
+        from >= tiles.length ||
+        to < 0 ||
+        to >= tiles.length) {
+      return;
+    }
+    final moved = [...tiles];
+    moved.insert(to, moved.removeAt(from));
+    final ids = moved.map((t) => t.aquarium.id).toList();
+    setState(() => _tileOrder = ids);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_kTileOrder, ids);
+  }
+
+  /// Копия плитки, летяющая за пальцем при перетаскивании: размер
+  /// совпадает с ячейкой сетки (2 колонки, отступы 12, промежуток 12).
+  Widget _dragFeedback(BuildContext ctx, Widget child) {
+    final tileW = (MediaQuery.of(ctx).size.width - 24 - 12) / 2;
+    return Material(
+      elevation: 8,
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: tileW,
+        height: tileW / 0.85,
+        child: child,
+      ),
+    );
   }
 
   @override
@@ -206,7 +267,8 @@ class _HomeScreenState extends State<HomeScreen> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final tiles = snapshot.data ?? [];
+          _latestTiles = snapshot.data ?? [];
+          final tiles = _orderedTiles(_latestTiles);
           if (tiles.isEmpty) {
             return const Center(child: Text('Пока нет ни одного аквариума'));
           }
@@ -222,18 +284,33 @@ class _HomeScreenState extends State<HomeScreen> {
             itemCount: tiles.length,
             itemBuilder: (ctx, index) {
               final tile = tiles[index];
-              return GestureDetector(
-                onTap: () => _pushAndRefresh(
-                  AquariumDetailScreen(db: widget.db, aquarium: tile.aquarium),
-                ),
-                child: _AquariumTile(
-                  tile: tile,
-                  temperature: _temperatures[tile.aquarium.id],
-                  lights: _lights[tile.aquarium.id] ?? const [],
-                  lightStates: _lightStates[tile.aquarium.id] ?? const {},
-                  onToggleLight: (light) => _toggleLight(tile.aquarium, light),
-                  onTemperatureTap: () =>
-                      _openTemperatureChart(tile.aquarium),
+              final tileWidget = _AquariumTile(
+                tile: tile,
+                temperature: _temperatures[tile.aquarium.id],
+                lights: _lights[tile.aquarium.id] ?? const [],
+                lightStates: _lightStates[tile.aquarium.id] ?? const {},
+                onToggleLight: (light) => _toggleLight(tile.aquarium, light),
+                onTemperatureTap: () =>
+                    _openTemperatureChart(tile.aquarium),
+              );
+              // Долгое нажатие — перетаскивание плитки на другую ячейку
+              // (порядок сохраняется), короткое — открытие аквариума.
+              return DragTarget<int>(
+                onWillAcceptWithDetails: (d) => d.data != index,
+                onAcceptWithDetails: (d) => _moveTile(d.data, index),
+                builder: (ctx, _, __) => LongPressDraggable<int>(
+                  data: index,
+                  onDragStarted: () => HapticFeedback.mediumImpact(),
+                  feedback: _dragFeedback(ctx, tileWidget),
+                  childWhenDragging:
+                      Opacity(opacity: 0.3, child: tileWidget),
+                  child: GestureDetector(
+                    onTap: () => _pushAndRefresh(
+                      AquariumDetailScreen(
+                          db: widget.db, aquarium: tile.aquarium),
+                    ),
+                    child: tileWidget,
+                  ),
                 ),
               );
             },
