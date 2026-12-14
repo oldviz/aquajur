@@ -13,9 +13,14 @@ import 'notification_service.dart';
 import 'reminder_engine.dart';
 
 /// Планирует локальные напоминания по рассчитанным датам.
-/// Ежедневный повтор обеспечивается matchDateTimeComponents.time:
-/// первое срабатывание в день срока, далее каждый день, пока событие
-/// не сделано (перепланирование при изменении данных снимает повтор).
+/// Просроченные напоминания повторяются ежедневно
+/// (matchDateTimeComponents.time), пока событие не сделано.
+/// Ещё не наступившие ставятся одноразовыми будильниками на день
+/// срока и несколько дней вперёд: с matchDateTimeComponents плагин
+/// игнорирует переданную дату и начинает повтор с ближайшего времени
+/// суток, поэтому для будущих дат он не используется. Перепланирование
+/// при изменении данных/настроек и при возвращении в приложение
+/// снимает неактуальные будильники.
 class NotificationScheduler {
   final NotificationService service;
   final AppDatabase db;
@@ -27,9 +32,18 @@ class NotificationScheduler {
   static const _channelId = 'reminders';
   static const _channelName = 'Напоминания';
 
+  /// Сколько дней вперёд (начиная с дня срока) ставятся одноразовые
+  /// будильники будущего напоминания, чтобы ежедневный повтор шёл,
+  /// даже если приложение не открывают. Открытие приложения продлевает
+  /// окно перепланированием.
+  static const int _preArmDays = 7;
+
   StreamSubscription<Set<TableUpdate>>? _dbSub;
   Timer? _debounce;
+  AppLifecycleListener? _lifecycle;
   bool _initialized = false;
+  bool _rescheduling = false;
+  bool _rescheduleAgain = false;
 
   NotificationScheduler({
     required this.service,
@@ -75,7 +89,13 @@ class NotificationScheduler {
       db.aquariums,
     })).listen((_) => _debouncedReschedule());
 
-    service.addListener(_debouncedReschedule);
+    // Настройки (тумблеры, время) применяем сразу, без debounce:
+    // выключение уведомлений должно снимать будильники немедленно.
+    service.addListener(_onSettingsChanged);
+
+    // Возврат в приложение пересчитывает расписание: снимает будильники,
+    // оставшиеся с прошлого запуска (например, процесс убили до debounce).
+    _lifecycle = AppLifecycleListener(onResume: () => reschedule());
 
     // Запуск приложения тапом по уведомлению.
     final launch = await _plugin.getNotificationAppLaunchDetails();
@@ -131,6 +151,10 @@ class NotificationScheduler {
     _debounce = Timer(const Duration(milliseconds: 600), () => reschedule());
   }
 
+  void _onSettingsChanged() {
+    reschedule();
+  }
+
   /// Сколько будильников реально зарегистрировано в системе сейчас.
   /// Диагностика: если >0, но уведомления не приходят — их глушит
   /// система (MIUI и т.п.); если 0 — планирование не сработало.
@@ -178,8 +202,26 @@ class NotificationScheduler {
   }
 
   /// Отменяет все запланированные и ставит заново по текущим данным.
+  /// Повторный вызов во время выполнения не теряется: расписание
+  /// пересчитывается ещё раз после завершения текущего.
   Future<void> reschedule() async {
     if (!_initialized) return;
+    if (_rescheduling) {
+      _rescheduleAgain = true;
+      return;
+    }
+    _rescheduling = true;
+    try {
+      do {
+        _rescheduleAgain = false;
+        await _rescheduleOnce();
+      } while (_rescheduleAgain);
+    } finally {
+      _rescheduling = false;
+    }
+  }
+
+  Future<void> _rescheduleOnce() async {
     await _plugin.cancelAll();
     if (!service.globalEnabled) return;
 
@@ -209,33 +251,79 @@ class NotificationScheduler {
       final aqId = entry.key;
       final list = entry.value;
       tz.TZDateTime? earliest;
+      var anyOverdue = false;
+      final summaryDays = <DateTime>{};
 
       for (final d in list) {
         final when = _nextOccurrence(d.dueDate, hour, minute, now);
         if (earliest == null || when.isBefore(earliest)) earliest = when;
+        final key = '${d.aquariumId}|${d.ruleId}|${d.target}|${d.label}';
+        final title = _title(d);
+        final body = _body(d);
+
+        if (!d.dueDate.isAfter(now)) {
+          // Срок уже наступил: ежедневный повтор, пока событие не
+          // сделано. Плагин ставит такой будильник на ближайшее
+          // время суток и сам продлевает его каждый день.
+          anyOverdue = true;
+          await _plugin.zonedSchedule(
+            id: _idFor(key),
+            title: title,
+            body: body,
+            scheduledDate: when,
+            notificationDetails: _details(aqId, summary: false),
+            androidScheduleMode: mode,
+            matchDateTimeComponents: DateTimeComponents.time,
+            payload: aqId,
+          );
+        } else {
+          // Срок ещё не наступил: одноразовые будильники на день срока
+          // и следующие дни. matchDateTimeComponents здесь нельзя —
+          // плагин проигнорировал бы дату и начал повтор с сегодня.
+          for (var i = 0; i < _preArmDays; i++) {
+            final day = when.add(Duration(days: i));
+            summaryDays.add(DateTime(day.year, day.month, day.day));
+            await _plugin.zonedSchedule(
+              id: _idFor('$key|d$i'),
+              title: title,
+              body: body,
+              scheduledDate: day,
+              notificationDetails: _details(aqId, summary: false),
+              androidScheduleMode: mode,
+              payload: aqId,
+            );
+          }
+        }
+      }
+
+      // Сводка группы аквариума — в моменты срабатывания напоминаний.
+      final summaryTitle = 'Напоминания по аквариуму';
+      final summaryBody = '${list.first.aquariumName}: ${_summaryText(list)}';
+      if (anyOverdue) {
         await _plugin.zonedSchedule(
-          id: _idFor('${d.aquariumId}|${d.ruleId}|${d.target}|${d.label}'),
-          title: _title(d),
-          body: _body(d),
-          scheduledDate: when,
-          notificationDetails: _details(aqId, summary: false),
+          id: _idFor('summary|$aqId'),
+          title: summaryTitle,
+          body: summaryBody,
+          scheduledDate: earliest!,
+          notificationDetails: _details(aqId, summary: true),
           androidScheduleMode: mode,
           matchDateTimeComponents: DateTimeComponents.time,
           payload: aqId,
         );
+      } else {
+        for (final day in summaryDays) {
+          await _plugin.zonedSchedule(
+            id: _idFor('summary|$aqId|${day.toIso8601String()}'),
+            title: summaryTitle,
+            body: summaryBody,
+            scheduledDate: tz.TZDateTime(
+                tz.local, day.year, day.month, day.day, hour, minute),
+            notificationDetails: _details(aqId, summary: true),
+            androidScheduleMode: mode,
+            payload: aqId,
+          );
+        }
       }
-
-      // Сводка группы аквариума — в момент ближайшего напоминания.
-      await _plugin.zonedSchedule(
-        id: _idFor('summary|$aqId'),
-        title: 'Напоминания по аквариуму',
-        body: '${list.first.aquariumName}: ${_summaryText(list)}',
-        scheduledDate: earliest!,
-        notificationDetails: _details(aqId, summary: true),
-        androidScheduleMode: mode,
-        matchDateTimeComponents: DateTimeComponents.time,
-        payload: aqId,
-      );
     }
   }
 
@@ -323,6 +411,7 @@ class NotificationScheduler {
   void dispose() {
     _debounce?.cancel();
     _dbSub?.cancel();
-    service.removeListener(_debouncedReschedule);
+    _lifecycle?.dispose();
+    service.removeListener(_onSettingsChanged);
   }
 }
