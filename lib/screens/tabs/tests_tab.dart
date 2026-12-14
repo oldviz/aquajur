@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/catalog.dart';
+import '../../core/util.dart';
 import '../../database/app_database.dart';
 import '../../services/active_test_manager.dart';
 import '../../services/uhe_engine.dart';
@@ -160,7 +161,7 @@ class TestsTabState extends State<TestsTab> {
     for (final item in items) {
       final parts = Catalog.splitTypeLabel(item.typeName);
       final label = parts.code.isEmpty ? item.typeName : parts.code;
-      buffer.write('\n$label: ${item.test.value}');
+      buffer.write('\n$label: ${normalizeTestValue(item.test.value)}');
     }
     await SharePlus.instance.share(ShareParams(text: buffer.toString()));
   }
@@ -340,7 +341,7 @@ class TestsTabState extends State<TestsTab> {
                         leading: EventCodeLabel(text: parts.code),
                         title:
                             parts.name.isEmpty ? parts.code : parts.name,
-                        value: item.test.value,
+                        value: normalizeTestValue(item.test.value),
                         onEdit: () => _handleOpenForm(existing: item.test),
                         onDelete: () =>
                             widget.db.softDeleteTest(item.test.id),

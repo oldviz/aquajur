@@ -31,6 +31,13 @@ String fmtHours(double h) {
 String fmtNum(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
+/// Нулевой результат теста хранится и показывается как «0»
+/// (ввод «0», «0.0», «.0», «0,00» и т.п.). Остальные значения не меняем.
+String normalizeTestValue(String raw) {
+  final v = double.tryParse(raw.trim().replaceAll(',', '.'));
+  return v == 0 ? '0' : raw;
+}
+
 /// Рассчитывает реальный объем воды в литрах (Нетто), учитывая стекло, воздушный зазор и грунт.
 double calculateNetVolume({
   required double lengthCm,

@@ -92,7 +92,7 @@ extension TestsRepo on AppDatabase {
         id: id ?? newId(),
         aquariumId: aquariumId,
         testTypeId: testTypeId,
-        value: value,
+        value: normalizeTestValue(value),
         testDate: date,
         updatedAt: now,
         deleted: const Value(false),
