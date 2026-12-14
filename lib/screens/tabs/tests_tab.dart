@@ -126,9 +126,10 @@ class TestsTabState extends State<TestsTab> {
     }
   }
 
-  /// Пересылает все тесты за выбранный день текстом: заголовок
-  /// (аквариум и дата), далее одна строка — один тест. Фильтр по типу
-  /// не учитывается: делятся все тесты дня.
+  /// Пересылает все тесты за выбранный день текстом: шапка (аквариум,
+  /// литраж, дата запуска, дата тестов), далее одна строка — один тест
+  /// (только латинская аббревиатура). Фильтр по типу не учитывается:
+  /// делятся все тесты дня.
   Future<void> _shareDay(
     DateTime day,
     List<WaterTestWithTypeName> allItems,
@@ -147,12 +148,18 @@ class TestsTabState extends State<TestsTab> {
 
     final aquarium = await widget.db.getAquariumById(widget.aquariumId);
     final dateStr = DateFormat('dd.MM.yyyy').format(day);
-    final buffer =
-        StringBuffer('${aquarium?.name ?? 'Аквариум'} — тесты воды за $dateStr');
+    final header = StringBuffer(aquarium?.name ?? 'Аквариум');
+    if (aquarium != null) {
+      header.write(', ${aquarium.volume} л');
+      final launch = aquarium.launchDate;
+      if (launch != null) {
+        header.write(', запущен ${DateFormat('dd.MM.yyyy').format(launch)}');
+      }
+    }
+    final buffer = StringBuffer('$header\nТесты воды за $dateStr:');
     for (final item in items) {
       final parts = Catalog.splitTypeLabel(item.typeName);
-      final label =
-          parts.name.isEmpty ? parts.code : '${parts.code} (${parts.name})';
+      final label = parts.code.isEmpty ? item.typeName : parts.code;
       buffer.write('\n$label: ${item.test.value}');
     }
     await SharePlus.instance.share(ShareParams(text: buffer.toString()));

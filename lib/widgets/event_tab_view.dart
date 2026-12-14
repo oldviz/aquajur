@@ -441,12 +441,6 @@ class _EventTabViewState<T> extends State<EventTabView<T>> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.calendar_today,
-                  size: 14,
-                  color: cs.primary,
-                ),
               ],
             ),
           ),
@@ -479,7 +473,7 @@ class _EventTabViewState<T> extends State<EventTabView<T>> {
 
           const SizedBox(width: 4),
           SizedBox(
-            width: widget.onShareDay == null ? 135 : 128,
+            width: 135,
             child: Row(
               children: [
                 Expanded(
