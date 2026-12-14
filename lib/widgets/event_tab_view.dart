@@ -399,20 +399,24 @@ class _EventTabViewState<T> extends State<EventTabView<T>> {
         ),
       );
     } else {
+      // Компактные стрелки и минимальные отступы вокруг даты:
+      // иначе на узких экранах дата обрезается многоточием.
       leftArrow = IconButton(
         icon: Icon(
-          Icons.chevron_left, 
+          Icons.chevron_left,
           color: _canGoOlder ? cs.onSurfaceVariant : cs.outline.withValues(alpha: 0.3),
         ),
+        visualDensity: VisualDensity.compact,
         onPressed: _canGoOlder ? _goOlder : null,
         tooltip: 'Назад',
       );
-      
+
       rightArrow = IconButton(
         icon: Icon(
-          Icons.chevron_right, 
+          Icons.chevron_right,
           color: _canGoNewer ? cs.onSurfaceVariant : cs.outline.withValues(alpha: 0.3),
         ),
+        visualDensity: VisualDensity.compact,
         onPressed: _canGoNewer ? _goNewer : null,
         tooltip: 'Вперёд',
       );
@@ -422,7 +426,7 @@ class _EventTabViewState<T> extends State<EventTabView<T>> {
           onTap: dates.isEmpty ? null : () => _pickDate(context),
           borderRadius: BorderRadius.circular(8),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
@@ -463,8 +467,6 @@ class _EventTabViewState<T> extends State<EventTabView<T>> {
               icon: Icon(Icons.share, size: 18, color: cs.primary),
               tooltip: 'Поделиться записями за день',
               visualDensity: VisualDensity.compact,
-              constraints:
-                  const BoxConstraints.tightFor(width: 32, height: 32),
               padding: EdgeInsets.zero,
               onPressed: _selectedDate == null
                   ? null
