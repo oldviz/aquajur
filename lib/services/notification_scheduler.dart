@@ -38,6 +38,11 @@ class NotificationScheduler {
   /// окно перепланированием.
   static const int _preArmDays = 7;
 
+  /// Счётчик завершённых перепланирований. Экран настроек обновляет по
+  /// нему диагностику (число будильников): иначе она читается в момент
+  /// отмены будильников и застаивается на нуле до перезахода на экран.
+  final ValueNotifier<int> scheduleRevision = ValueNotifier<int>(0);
+
   StreamSubscription<Set<TableUpdate>>? _dbSub;
   Timer? _debounce;
   AppLifecycleListener? _lifecycle;
@@ -216,6 +221,7 @@ class NotificationScheduler {
         _rescheduleAgain = false;
         await _rescheduleOnce();
       } while (_rescheduleAgain);
+      scheduleRevision.value++;
     } finally {
       _rescheduling = false;
     }
@@ -296,32 +302,35 @@ class NotificationScheduler {
         }
       }
 
-      // Сводка группы аквариума — в моменты срабатывания напоминаний.
-      final summaryTitle = 'Напоминания по аквариуму';
-      final summaryBody = '${list.first.aquariumName}: ${_summaryText(list)}';
-      if (anyOverdue) {
-        await _plugin.zonedSchedule(
-          id: _idFor('summary|$aqId'),
-          title: summaryTitle,
-          body: summaryBody,
-          scheduledDate: earliest!,
-          notificationDetails: _details(aqId, summary: true),
-          androidScheduleMode: mode,
-          matchDateTimeComponents: DateTimeComponents.time,
-          payload: aqId,
-        );
-      } else {
-        for (final day in summaryDays) {
+      // Сводка группы нужна только когда напоминаний несколько:
+      // для одного уведомления она лишь удваивает число будильников.
+      if (list.length > 1) {
+        final summaryTitle = 'Напоминания по аквариуму';
+        final summaryBody = '${list.first.aquariumName}: ${_summaryText(list)}';
+        if (anyOverdue) {
           await _plugin.zonedSchedule(
-            id: _idFor('summary|$aqId|${day.toIso8601String()}'),
+            id: _idFor('summary|$aqId'),
             title: summaryTitle,
             body: summaryBody,
-            scheduledDate: tz.TZDateTime(
-                tz.local, day.year, day.month, day.day, hour, minute),
+            scheduledDate: earliest!,
             notificationDetails: _details(aqId, summary: true),
             androidScheduleMode: mode,
+            matchDateTimeComponents: DateTimeComponents.time,
             payload: aqId,
           );
+        } else {
+          for (final day in summaryDays) {
+            await _plugin.zonedSchedule(
+              id: _idFor('summary|$aqId|${day.toIso8601String()}'),
+              title: summaryTitle,
+              body: summaryBody,
+              scheduledDate: tz.TZDateTime(
+                  tz.local, day.year, day.month, day.day, hour, minute),
+              notificationDetails: _details(aqId, summary: true),
+              androidScheduleMode: mode,
+              payload: aqId,
+            );
+          }
         }
       }
     }
@@ -412,6 +421,7 @@ class NotificationScheduler {
     _debounce?.cancel();
     _dbSub?.cancel();
     _lifecycle?.dispose();
+    scheduleRevision.dispose();
     service.removeListener(_onSettingsChanged);
   }
 }

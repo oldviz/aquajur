@@ -162,24 +162,31 @@ class _NotificationSettingsScreenState
           const SizedBox(height: 16),
           _sectionHeader(cs, 'Ближайшие срабатывания'),
           const SizedBox(height: 8),
-          FutureBuilder<int>(
-            future: context.read<NotificationScheduler>().pendingAlarmCount(),
-            builder: (context, snap) {
-              final n = snap.data;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  n == null
-                      ? 'Будильников в системе: …'
-                      : 'Будильников зарегистрировано в системе: $n',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: (n ?? 0) > 0 ? cs.primary : cs.error,
+          // Диагностика обновляется после каждого завершённого
+          // перепланирования: иначе счётчик читается в момент отмены
+          // будильников и застаивается на нуле до перезахода на экран.
+          ValueListenableBuilder<int>(
+            valueListenable:
+                context.read<NotificationScheduler>().scheduleRevision,
+            builder: (context, _, __) => FutureBuilder<int>(
+              future: context.read<NotificationScheduler>().pendingAlarmCount(),
+              builder: (context, snap) {
+                final n = snap.data;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    n == null
+                        ? 'Будильников в системе: …'
+                        : 'Будильников зарегистрировано в системе: $n',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: (n ?? 0) > 0 ? cs.primary : cs.error,
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -189,45 +196,49 @@ class _NotificationSettingsScreenState
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
           ),
-          FutureBuilder<List<ReminderDue>>(
-            future: service.computeDueReminders(),
-            builder: (context, snap) {
-              if (!service.globalEnabled) {
-                return _hint(cs, 'Уведомления выключены — ничего не запланировано.');
-              }
-              final dues = snap.data ?? [];
-              if (dues.isEmpty) {
-                return _hint(cs, 'Нет активных напоминаний.');
-              }
-              final now = DateTime.now();
-              return Column(
-                children: [
-                  for (final d in dues)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${d.aquariumName} · ${d.label}',
-                              style:
-                                  TextStyle(fontSize: 12, color: cs.onSurface),
+          ValueListenableBuilder<int>(
+            valueListenable:
+                context.read<NotificationScheduler>().scheduleRevision,
+            builder: (context, _, __) => FutureBuilder<List<ReminderDue>>(
+              future: service.computeDueReminders(),
+              builder: (context, snap) {
+                if (!service.globalEnabled) {
+                  return _hint(cs, 'Уведомления выключены — ничего не запланировано.');
+                }
+                final dues = snap.data ?? [];
+                if (dues.isEmpty) {
+                  return _hint(cs, 'Нет активных напоминаний.');
+                }
+                final now = DateTime.now();
+                return Column(
+                  children: [
+                    for (final d in dues)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${d.aquariumName} · ${d.label}',
+                                style: TextStyle(
+                                    fontSize: 12, color: cs.onSurface),
+                              ),
                             ),
-                          ),
-                          Text(
-                            _fmt(nextReminderOccurrence(
-                                d.dueDate, service.hour, service.minute, now)),
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: cs.primary),
-                          ),
-                        ],
+                            Text(
+                              _fmt(nextReminderOccurrence(
+                                  d.dueDate, service.hour, service.minute, now)),
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: cs.primary),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
           const SizedBox(height: 16),
           _sectionHeader(cs, 'По умолчанию (для всех аквариумов)'),
