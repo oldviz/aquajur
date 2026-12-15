@@ -343,25 +343,26 @@ class _FertilizerFormState extends State<FertilizerForm> {
               ),
             ],
           ),
-          // Дозировка и «Всего» — в одной строке, метки на бордюре.
+          // «Всего» и дозировка — в одной строке, метки на бордюре.
+          // Подпись объёма аквариума — под левым полем («Всего»).
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: NumberFormField(
-                  controller: _dosage,
-                  focusNode: _dosageFocus,
-                  label: 'Дозировка (мг/л)',
-                  decimal: true,
-                ),
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 child: NumberFormField(
                   controller: _total,
                   focusNode: _totalFocus,
                   label: 'Всего',
                   helperText: 'Объём аквариума: ${widget.aquariumVolume} л',
+                  decimal: true,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: NumberFormField(
+                  controller: _dosage,
+                  focusNode: _dosageFocus,
+                  label: 'Дозировка (мг/л)',
                   decimal: true,
                 ),
               ),

@@ -486,6 +486,17 @@ void main() {
       tester.getTopLeft(fields.at(0)).dy,
       moreOrLessEquals(tester.getTopLeft(fields.at(1)).dy, epsilon: 1),
     );
+
+    // «Всего» — слева, дозировка — справа; подпись объёма аквариума
+    // под левым полем.
+    expect(
+      tester.getTopLeft(find.text('Всего')).dx,
+      lessThan(tester.getTopLeft(find.text('Дозировка (мг/л)')).dx),
+    );
+    expect(
+      tester.getTopLeft(find.text('Объём аквариума: 100 л')).dx,
+      lessThan(tester.getTopLeft(find.text('Дозировка (мг/л)')).dx),
+    );
   });
 
   testWidgets('обслуживание: подмена с полем, сифонка без поля, кнопки в строке',
