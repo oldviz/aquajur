@@ -8,21 +8,23 @@ import '../../../widgets/wizard_form_sheet.dart';
 // ── Раскладка формы УДО: правьте значения под себя ─────────────────
 // Относительные ширины полей — доли свободного места в строке
 // (после вычета кнопок и промежутка). 1:2 = «Всего» вдвое уже.
-const int _kTotalFlex = 1;
-const int _kDosageFlex = 2;
+const int _kTotalFlex = 4;
+const int _kDosageFlex = 5;
 // Шрифт метки ВНУТРИ поля (пока поле пустое и не в фокусе).
-const double _kFieldLabelFontSize = 11;
+const double _kFieldLabelFontSize = 10;
 // Шрифт подписи «Объём аквариума» под полями.
 const double _kVolumeCaptionFontSize = 11;
 // Кнопки действий в строке полей: размер иконки и отступ вокруг неё
 // (тап-зона = иконка + 2×отступ).
-const double _kActionIconSize = 20;
+const double _kActionIconSize = 24;
 const EdgeInsets _kActionPadding = EdgeInsets.all(4);
 // Промежуток между полями.
-const double _kFieldGap = 8;
+const double _kFieldGap = 20;
 // Тексты меток полей.
 const String _kTotalLabel = 'Всего';
 const String _kDosageLabel = 'Дозировка (мг/л)';
+// Знаков после запятой в обоих полях (пересчёт и калькулятор).
+const int _kValueDecimals = 1;
 // ───────────────────────────────────────────────────────────────────
 
 class FertilizerForm extends StatefulWidget {
@@ -56,12 +58,14 @@ class _FertilizerFormState extends State<FertilizerForm> {
   String? _typeName;
 
   late final TextEditingController _dosage = TextEditingController(
-    text: widget.existing == null ? '' : widget.existing!.dosage.toString(),
+    text: widget.existing == null
+        ? ''
+        : widget.existing!.dosage.toStringAsFixed(_kValueDecimals),
   );
   late final TextEditingController _total = TextEditingController(
     text: widget.existing == null
         ? ''
-        : widget.existing!.totalAmount.toString(),
+        : widget.existing!.totalAmount.toStringAsFixed(_kValueDecimals),
   );
 
   final FocusNode _dosageFocus = FocusNode();
@@ -210,13 +214,15 @@ class _FertilizerFormState extends State<FertilizerForm> {
                   final calculatedTotalAmount =
                       (refDose / refVol) * widget.aquariumVolume;
 
-                  // 1. Записываем результат в поле "Всего внесено".
-                  _total.text = calculatedTotalAmount.toStringAsFixed(2);
+                  // 1. Записываем результат в поле "Всего".
+                  _total.text =
+                      calculatedTotalAmount.toStringAsFixed(_kValueDecimals);
 
                   // 2. Явный расчёт дозировки (мг/л): Всего / Объём.
                   final calculatedDosagePerLiter =
                       calculatedTotalAmount / widget.aquariumVolume;
-                  _dosage.text = calculatedDosagePerLiter.toStringAsFixed(4);
+                  _dosage.text = calculatedDosagePerLiter
+                      .toStringAsFixed(_kValueDecimals);
                 } else {
                   ScaffoldMessenger.of(ctx).showSnackBar(
                     const SnackBar(content: Text('Введите корректные числа')),
@@ -253,7 +259,7 @@ class _FertilizerFormState extends State<FertilizerForm> {
     final dosage = parseDouble(_dosage.text);
     if (dosage != null && dosage > 0) {
       final total = dosage * widget.aquariumVolume;
-      _total.text = total.toStringAsFixed(2);
+      _total.text = total.toStringAsFixed(_kValueDecimals);
     } else {
       _total.text = '';
     }
@@ -266,7 +272,7 @@ class _FertilizerFormState extends State<FertilizerForm> {
     final total = parseDouble(_total.text);
     if (total != null && total > 0 && widget.aquariumVolume > 0) {
       final dosage = total / widget.aquariumVolume;
-      _dosage.text = dosage.toStringAsFixed(4);
+      _dosage.text = dosage.toStringAsFixed(_kValueDecimals);
     } else {
       _dosage.text = '';
     }
