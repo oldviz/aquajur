@@ -176,14 +176,6 @@ class _HydrobiontFormState extends State<HydrobiontForm> {
                   color: colorScheme.primary,
                 ),
               ),
-              IconButton(
-                onPressed: _save,
-                tooltip: 'Сохранить',
-                icon: Icon(
-                  Icons.save,
-                  color: colorScheme.primary,
-                ),
-              ),
             ],
           ),
           LabeledTextField(
@@ -205,10 +197,25 @@ class _HydrobiontFormState extends State<HydrobiontForm> {
             selected: {_action},
             onSelectionChanged: (s) => setState(() => _action = s.first),
           ),
-          FormDateTimeField(
-            label: 'Дата',
-            value: _date,
-            onChanged: (d) => setState(() => _date = d),
+          // Сохранение — в строке с датой, справа.
+          Row(
+            children: [
+              Expanded(
+                child: FormDateTimeField(
+                  label: 'Дата',
+                  value: _date,
+                  onChanged: (d) => setState(() => _date = d),
+                ),
+              ),
+              IconButton(
+                onPressed: _save,
+                tooltip: 'Сохранить',
+                icon: Icon(
+                  Icons.save,
+                  color: colorScheme.primary,
+                ),
+              ),
+            ],
           ),
         ],
       ),

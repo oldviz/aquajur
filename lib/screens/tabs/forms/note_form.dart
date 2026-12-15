@@ -71,16 +71,29 @@ class _NoteFormState extends State<NoteForm> {
     return SingleChildScrollView(
       child: FormBody(
         children: [
+          Text(
+            'Заметка',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: colorScheme.onSurface,
+            ),
+          ),
+          LabeledTextField(
+            controller: _text,
+            focusNode: _textFocus,
+            label: 'Текст',
+            maxLines: 5,
+            minLines: 3,
+          ),
+          // Сохранение — в строке с датой, справа.
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'Заметка',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
-                  ),
+                child: FormDateTimeField(
+                  label: 'Дата',
+                  value: _date,
+                  onChanged: (d) => setState(() => _date = d),
                 ),
               ),
               IconButton(
@@ -92,18 +105,6 @@ class _NoteFormState extends State<NoteForm> {
                 ),
               ),
             ],
-          ),
-          LabeledTextField(
-            controller: _text,
-            focusNode: _textFocus,
-            label: 'Текст',
-            maxLines: 5,
-            minLines: 3,
-          ),
-          FormDateTimeField(
-            label: 'Дата',
-            value: _date,
-            onChanged: (d) => setState(() => _date = d),
           ),
         ],
       ),

@@ -296,14 +296,28 @@ class _TestFormState extends State<TestForm> {
       padding: EdgeInsets.zero,
       child: FormBody(
         children: [
-          // Крестик закрытия живёт на углу панели (wizard_form_sheet),
-          // поэтому строка названия — высотой с текст, и верхний
-          // отступ окна равен нижнему.
-          TypeDropdownItem(
-            label: _typeName ?? 'Загрузка…',
-            codeWidth: null,
+          // Кнопки разнесены по строкам и прижаты вправо:
+          // изменить тип — у названия, калькулятор — у поля,
+          // сохранить — у даты.
+          Row(
+            children: [
+              Expanded(
+                child: TypeDropdownItem(
+                  label: _typeName ?? 'Загрузка…',
+                  codeWidth: null,
+                ),
+              ),
+              IconButton(
+                onPressed: _goToTypeStep,
+                tooltip: 'Изменить тип',
+                icon: Icon(
+                  Icons.edit,
+                  color: colorScheme.primary,
+                ),
+              ),
+            ],
           ),
-          // Поле результата занимает всю свободную ширину до кнопок.
+          // Поле результата занимает всю свободную ширину до кнопки.
           Row(
             children: [
               Expanded(
@@ -322,12 +336,15 @@ class _TestFormState extends State<TestForm> {
                   color: colorScheme.secondary,
                 ),
               ),
-              IconButton(
-                onPressed: _goToTypeStep,
-                tooltip: 'Изменить тип',
-                icon: Icon(
-                  Icons.edit,
-                  color: colorScheme.primary,
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: FormDateTimeField(
+                  label: 'Дата',
+                  value: _date,
+                  onChanged: (d) => setState(() => _date = d),
                 ),
               ),
               IconButton(
@@ -339,11 +356,6 @@ class _TestFormState extends State<TestForm> {
                 ),
               ),
             ],
-          ),
-          FormDateTimeField(
-            label: 'Дата',
-            value: _date,
-            onChanged: (d) => setState(() => _date = d),
           ),
         ],
       ),

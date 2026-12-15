@@ -176,40 +176,48 @@ class _MaintenanceFormState extends State<MaintenanceForm> {
     return SingleChildScrollView(
       child: FormBody(
         children: [
-          // Название типа — отдельной строкой, как в окне тестов.
-          Text(
-            _type,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          // Поле ввода (если есть у типа) и кнопки действий —
-          // в одной строке, кнопки справа, как в окне тестов.
-          // Типы без ввода (сифонка, фильтр) — та же строка,
-          // только без числового поля.
+          // Кнопки разнесены по строкам и прижаты вправо:
+          // изменить тип — у названия, сохранить — у даты.
           Row(
             children: [
-              if (_showAmountField)
-                Expanded(
-                  child: NumberFormField(
-                    controller: _amount,
-                    focusNode: _amountFocus,
-                    label: 'Объём подмены (л)',
-                    decimal: false, // Целые числа для объема подмены
+              Expanded(
+                child: Text(
+                  _type,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.onSurface,
                   ),
-                )
-              else
-                const Spacer(),
+                ),
+              ),
               IconButton(
                 onPressed: _goToTypeStep,
                 tooltip: 'Изменить тип',
                 icon: Icon(
                   Icons.edit,
                   color: colorScheme.primary,
+                ),
+              ),
+            ],
+          ),
+          // Поле ввода — на всю ширину; у типов без ввода
+          // (сифонка, фильтр) этой строки нет.
+          if (_showAmountField)
+            NumberFormField(
+              controller: _amount,
+              focusNode: _amountFocus,
+              label: 'Объём подмены (л)',
+              decimal: false, // Целые числа для объема подмены
+            ),
+          Row(
+            children: [
+              Expanded(
+                child: FormDateTimeField(
+                  label: 'Дата',
+                  value: _date,
+                  onChanged: (d) => setState(() => _date = d),
                 ),
               ),
               IconButton(
@@ -221,11 +229,6 @@ class _MaintenanceFormState extends State<MaintenanceForm> {
                 ),
               ),
             ],
-          ),
-          FormDateTimeField(
-            label: 'Дата',
-            value: _date,
-            onChanged: (d) => setState(() => _date = d),
           ),
         ],
       ),

@@ -7,17 +7,11 @@ import '../../../widgets/wizard_form_sheet.dart';
 
 // ── Раскладка формы УДО: правьте значения под себя ─────────────────
 // Относительные ширины полей — доли свободного места в строке
-// (после вычета кнопок и промежутка). 1:2 = «Всего» вдвое уже.
-const int _kTotalFlex = 4;
-const int _kDosageFlex = 5;
-// Шрифт метки ВНУТРИ поля (пока поле пустое и не в фокусе).
-const double _kFieldLabelFontSize = 10;
+// (после вычета кнопки и промежутка). 1:1 = поля одинаковой ширины.
+const int _kTotalFlex = 1;
+const int _kDosageFlex = 1;
 // Шрифт подписи «Объём аквариума» под полями.
 const double _kVolumeCaptionFontSize = 11;
-// Кнопки действий в строке полей: размер иконки и отступ вокруг неё
-// (тап-зона = иконка + 2×отступ).
-const double _kActionIconSize = 24;
-const EdgeInsets _kActionPadding = EdgeInsets.all(4);
 // Промежуток между полями.
 const double _kFieldGap = 20;
 // Тексты меток полей.
@@ -335,9 +329,25 @@ class _FertilizerFormState extends State<FertilizerForm> {
     return SingleChildScrollView(
       child: FormBody(
         children: [
-          // Тип — на всю ширину; действия переехали в строку полей.
-          TypeDropdownItem(
-            label: _typeName ?? 'Загрузка…',
+          // Кнопки разнесены по строкам и прижаты вправо:
+          // изменить тип — у названия, калькулятор — у полей,
+          // сохранить — у даты. Размеры кнопок — как в форме тестов.
+          Row(
+            children: [
+              Expanded(
+                child: TypeDropdownItem(
+                  label: _typeName ?? 'Загрузка…',
+                ),
+              ),
+              IconButton(
+                onPressed: _goToTypeStep,
+                tooltip: 'Изменить тип',
+                icon: Icon(
+                  Icons.edit,
+                  color: colorScheme.primary,
+                ),
+              ),
+            ],
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,7 +361,6 @@ class _FertilizerFormState extends State<FertilizerForm> {
                       focusNode: _totalFocus,
                       label: _kTotalLabel,
                       decimal: true,
-                      labelFontSize: _kFieldLabelFontSize,
                     ),
                   ),
                   const SizedBox(width: _kFieldGap),
@@ -362,23 +371,15 @@ class _FertilizerFormState extends State<FertilizerForm> {
                       focusNode: _dosageFocus,
                       label: _kDosageLabel,
                       decimal: true,
-                      labelFontSize: _kFieldLabelFontSize,
                     ),
                   ),
-                  _actionButton(
-                    icon: Icons.calculate_outlined,
-                    tooltip: 'Калькулятор дозировки',
+                  IconButton(
                     onPressed: _showCalculatorDialog,
-                  ),
-                  _actionButton(
-                    icon: Icons.edit,
-                    tooltip: 'Изменить тип',
-                    onPressed: _goToTypeStep,
-                  ),
-                  _actionButton(
-                    icon: Icons.save,
-                    tooltip: 'Сохранить',
-                    onPressed: _save,
+                    tooltip: 'Калькулятор дозировки',
+                    icon: Icon(
+                      Icons.calculate_outlined,
+                      color: colorScheme.secondary,
+                    ),
                   ),
                 ],
               ),
@@ -394,36 +395,26 @@ class _FertilizerFormState extends State<FertilizerForm> {
               ),
             ],
           ),
-          FormDateTimeField(
-            label: 'Дата',
-            value: _date,
-            onChanged: (d) => setState(() => _date = d),
+          Row(
+            children: [
+              Expanded(
+                child: FormDateTimeField(
+                  label: 'Дата',
+                  value: _date,
+                  onChanged: (d) => setState(() => _date = d),
+                ),
+              ),
+              IconButton(
+                onPressed: _save,
+                tooltip: 'Сохранить',
+                icon: Icon(
+                  Icons.save,
+                  color: colorScheme.primary,
+                ),
+              ),
+            ],
           ),
         ],
-      ),
-    );
-  }
-
-  /// Компактная кнопка действия в строке полей: размер задают
-  /// константы в начале файла (без минимальной зоны IconButton).
-  Widget _actionButton({
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onPressed,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: _kActionPadding,
-          child: Icon(
-            icon,
-            size: _kActionIconSize,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        ),
       ),
     );
   }

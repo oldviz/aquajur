@@ -324,9 +324,9 @@ void main() {
     expect(find.text('Загрузка…'), findsNothing);
     expect(tester.testTextInput.isVisible, isTrue);
 
-    // Поле результата и кнопки действий — в одной строке,
-    // кнопки прижаты к правому краю контента (400 - 16 - 16 - 3 = 365),
-    // поле занимает всю свободную ширину до кнопок (365 - 3*48 = 221).
+    // Поле результата и калькулятор — в одной строке, кнопки прижаты
+    // к правому краю контента (400 - 16 - 16 - 3 = 365), поле занимает
+    // всю свободную ширину до кнопки (365 - 48 = 317).
     final fieldCenter = tester.getCenter(find.byType(NumberFormField));
     final tubeCenter = tester.getCenter(find.byTooltip('Калькулятор теста'));
     expect((fieldCenter.dy - tubeCenter.dy).abs(), lessThan(8));
@@ -336,7 +336,7 @@ void main() {
     );
     expect(
       tester.getTopRight(find.byType(NumberFormField)).dx,
-      moreOrLessEquals(221, epsilon: 1),
+      moreOrLessEquals(317, epsilon: 1),
     );
 
     // Нажатие на пробирку открывает калькулятор и убирает клавиатуру.
@@ -498,14 +498,28 @@ void main() {
       lessThan(tester.getTopLeft(find.text('Дозировка (мг/л)')).dx),
     );
 
-    // Кнопки действий — в той же строке, что и поля.
+    // Кнопки разнесены по строкам: калькулятор — у полей,
+    // карандаш — у названия, сохранение — у даты.
     final fieldCenterDy = tester.getCenter(fields.at(0)).dy;
-    for (final tip in ['Калькулятор дозировки', 'Изменить тип', 'Сохранить']) {
-      expect(
-        tester.getCenter(find.byTooltip(tip)).dy,
-        moreOrLessEquals(fieldCenterDy, epsilon: 2),
-      );
-    }
+    expect(
+      tester.getCenter(find.byTooltip('Калькулятор дозировки')).dy,
+      moreOrLessEquals(fieldCenterDy, epsilon: 2),
+    );
+    expect(
+      tester.getCenter(find.byTooltip('Изменить тип')).dy,
+      moreOrLessEquals(tester.getCenter(find.text('Железо')).dy, epsilon: 8),
+    );
+    expect(
+      tester.getCenter(find.byTooltip('Сохранить')).dy,
+      moreOrLessEquals(
+          tester.getCenter(find.byType(FormDateTimeField)).dy, epsilon: 2),
+    );
+
+    // Поля «Всего» и «Дозировка» — одинаковой ширины (1:1).
+    expect(
+      tester.getSize(fields.at(0)).width,
+      moreOrLessEquals(tester.getSize(fields.at(1)).width, epsilon: 1),
+    );
 
     // Фокус после входа в детали — на поле «Всего» (первое поле).
     await tester.pump(const Duration(milliseconds: 50));
@@ -559,15 +573,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Выберите тип обслуживания'), findsOneWidget);
 
-    // Подмена: поле ввода и кнопки — в одной строке.
+    // Подмена: поле на всю ширину; сохранение — в строке с датой,
+    // карандаш — в строке с названием.
     await tester.tap(find.text('Подмена'));
     await tester.pumpAndSettle();
     expect(find.text('Объём подмены (л)'), findsOneWidget);
     expect(
-      (tester.getTopLeft(find.byType(NumberFormField)).dy -
-              tester.getTopLeft(find.byTooltip('Сохранить')).dy)
-          .abs(),
-      lessThan(20),
+      tester.getCenter(find.byTooltip('Сохранить')).dy,
+      moreOrLessEquals(
+          tester.getCenter(find.byType(FormDateTimeField)).dy, epsilon: 2),
+    );
+    expect(
+      tester.getCenter(find.byTooltip('Изменить тип')).dy,
+      moreOrLessEquals(tester.getCenter(find.text('Подмена')).dy, epsilon: 8),
     );
 
     // Карандаш → список → сифонка: та же строка, но без поля ввода.
