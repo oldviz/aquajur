@@ -188,6 +188,10 @@ class NumberFormField extends StatefulWidget {
   final String? helperText;
   final bool decimal;
 
+  /// Шрифт метки, пока она внутри поля (поле пустое и не в фокусе).
+  /// null — стандартный шрифт темы.
+  final double? labelFontSize;
+
   const NumberFormField({
     super.key,
     required this.controller,
@@ -195,6 +199,7 @@ class NumberFormField extends StatefulWidget {
     this.focusNode,
     this.helperText,
     this.decimal = true,
+    this.labelFontSize,
   });
 
   @override
@@ -241,6 +246,9 @@ class _NumberFormFieldState extends State<NumberFormField> {
       textAlignVertical: TextAlignVertical.center,
       decoration: InputDecoration(
         labelText: widget.label,
+        labelStyle: widget.labelFontSize == null
+            ? null
+            : TextStyle(fontSize: widget.labelFontSize),
         helperText: widget.helperText,
         border: const OutlineInputBorder(),
       ),

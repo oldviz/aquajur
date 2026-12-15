@@ -5,6 +5,26 @@ import '../../../widgets/type_label.dart';
 import '../../../widgets/type_picker.dart';
 import '../../../widgets/wizard_form_sheet.dart';
 
+// ── Раскладка формы УДО: правьте значения под себя ─────────────────
+// Относительные ширины полей — доли свободного места в строке
+// (после вычета кнопок и промежутка). 1:2 = «Всего» вдвое уже.
+const int _kTotalFlex = 1;
+const int _kDosageFlex = 2;
+// Шрифт метки ВНУТРИ поля (пока поле пустое и не в фокусе).
+const double _kFieldLabelFontSize = 11;
+// Шрифт подписи «Объём аквариума» под полями.
+const double _kVolumeCaptionFontSize = 11;
+// Кнопки действий в строке полей: размер иконки и отступ вокруг неё
+// (тап-зона = иконка + 2×отступ).
+const double _kActionIconSize = 20;
+const EdgeInsets _kActionPadding = EdgeInsets.all(4);
+// Промежуток между полями.
+const double _kFieldGap = 8;
+// Тексты меток полей.
+const String _kTotalLabel = 'Всего';
+const String _kDosageLabel = 'Дозировка (мг/л)';
+// ───────────────────────────────────────────────────────────────────
+
 class FertilizerForm extends StatefulWidget {
   final AppDatabase db;
   final String aquariumId;
@@ -88,7 +108,7 @@ class _FertilizerFormState extends State<FertilizerForm> {
 
   void _enterDetails() {
     widget.wizard.expectKeyboard(true);
-    requestFocusLater(context, _dosageFocus);
+    requestFocusLater(context, _totalFocus);
   }
 
   void _goToTypeStep() {
@@ -309,61 +329,61 @@ class _FertilizerFormState extends State<FertilizerForm> {
     return SingleChildScrollView(
       child: FormBody(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TypeDropdownItem(
-                  label: _typeName ?? 'Загрузка…',
-                ),
-              ),
-              // КНОПКА КАЛЬКУЛЯТОРА
-              IconButton(
-                onPressed: _showCalculatorDialog,
-                tooltip: 'Калькулятор дозировки',
-                icon: Icon(
-                  Icons.calculate_outlined,
-                  color: colorScheme.primary,
-                ),
-              ),
-              IconButton(
-                onPressed: _goToTypeStep,
-                tooltip: 'Изменить тип',
-                icon: Icon(
-                  Icons.edit,
-                  color: colorScheme.primary,
-                ),
-              ),
-              IconButton(
-                onPressed: _save,
-                tooltip: 'Сохранить',
-                icon: Icon(
-                  Icons.save,
-                  color: colorScheme.primary,
-                ),
-              ),
-            ],
+          // Тип — на всю ширину; действия переехали в строку полей.
+          TypeDropdownItem(
+            label: _typeName ?? 'Загрузка…',
           ),
-          // «Всего» и дозировка — в одной строке, метки на бордюре.
-          // Подпись объёма аквариума — под левым полем («Всего»).
-          Row(
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: NumberFormField(
-                  controller: _total,
-                  focusNode: _totalFocus,
-                  label: 'Всего',
-                  helperText: 'Объём аквариума: ${widget.aquariumVolume} л',
-                  decimal: true,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    flex: _kTotalFlex,
+                    child: NumberFormField(
+                      controller: _total,
+                      focusNode: _totalFocus,
+                      label: _kTotalLabel,
+                      decimal: true,
+                      labelFontSize: _kFieldLabelFontSize,
+                    ),
+                  ),
+                  const SizedBox(width: _kFieldGap),
+                  Expanded(
+                    flex: _kDosageFlex,
+                    child: NumberFormField(
+                      controller: _dosage,
+                      focusNode: _dosageFocus,
+                      label: _kDosageLabel,
+                      decimal: true,
+                      labelFontSize: _kFieldLabelFontSize,
+                    ),
+                  ),
+                  _actionButton(
+                    icon: Icons.calculate_outlined,
+                    tooltip: 'Калькулятор дозировки',
+                    onPressed: _showCalculatorDialog,
+                  ),
+                  _actionButton(
+                    icon: Icons.edit,
+                    tooltip: 'Изменить тип',
+                    onPressed: _goToTypeStep,
+                  ),
+                  _actionButton(
+                    icon: Icons.save,
+                    tooltip: 'Сохранить',
+                    onPressed: _save,
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: NumberFormField(
-                  controller: _dosage,
-                  focusNode: _dosageFocus,
-                  label: 'Дозировка (мг/л)',
-                  decimal: true,
+              const SizedBox(height: 4),
+              // Подпись отдельной строкой — не ограничена шириной
+              // поля и не обрезается.
+              Text(
+                'Объём аквариума: ${widget.aquariumVolume} л',
+                style: TextStyle(
+                  fontSize: _kVolumeCaptionFontSize,
+                  color: colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -374,6 +394,30 @@ class _FertilizerFormState extends State<FertilizerForm> {
             onChanged: (d) => setState(() => _date = d),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Компактная кнопка действия в строке полей: размер задают
+  /// константы в начале файла (без минимальной зоны IconButton).
+  Widget _actionButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: _kActionPadding,
+          child: Icon(
+            icon,
+            size: _kActionIconSize,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
       ),
     );
   }

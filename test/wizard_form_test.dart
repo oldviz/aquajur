@@ -423,7 +423,7 @@ void main() {
 
   testWidgets('форма удобрения: выбор типа открывает детали с бейджем',
       (tester) async {
-    tester.view.physicalSize = const Size(400, 900);
+    tester.view.physicalSize = const Size(393, 850);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -496,6 +496,22 @@ void main() {
     expect(
       tester.getTopLeft(find.text('Объём аквариума: 100 л')).dx,
       lessThan(tester.getTopLeft(find.text('Дозировка (мг/л)')).dx),
+    );
+
+    // Кнопки действий — в той же строке, что и поля.
+    final fieldCenterDy = tester.getCenter(fields.at(0)).dy;
+    for (final tip in ['Калькулятор дозировки', 'Изменить тип', 'Сохранить']) {
+      expect(
+        tester.getCenter(find.byTooltip(tip)).dy,
+        moreOrLessEquals(fieldCenterDy, epsilon: 2),
+      );
+    }
+
+    // Фокус после входа в детали — на поле «Всего» (первое поле).
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(
+      tester.widget<TextField>(find.byType(TextField).at(0)).focusNode?.hasFocus,
+      isTrue,
     );
   });
 
