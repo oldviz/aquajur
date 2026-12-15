@@ -202,14 +202,22 @@ class _MaintenanceFormState extends State<MaintenanceForm> {
               ),
             ],
           ),
-          // Поле ввода — на всю ширину; у типов без ввода
-          // (сифонка, фильтр) этой строки нет.
+          // Поле ввода — той же ширины, что и поле даты (справа
+          // резерв 48 px под кнопку, которой у этой строки нет).
+          // У типов без ввода (сифонка, фильтр) этой строки нет.
           if (_showAmountField)
-            NumberFormField(
-              controller: _amount,
-              focusNode: _amountFocus,
-              label: 'Объём подмены (л)',
-              decimal: false, // Целые числа для объема подмены
+            Row(
+              children: [
+                Expanded(
+                  child: NumberFormField(
+                    controller: _amount,
+                    focusNode: _amountFocus,
+                    label: 'Объём подмены (л)',
+                    decimal: false, // Целые числа для объема подмены
+                  ),
+                ),
+                const SizedBox(width: 48),
+              ],
             ),
           Row(
             children: [

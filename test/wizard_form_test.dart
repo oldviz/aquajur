@@ -587,6 +587,12 @@ void main() {
       tester.getCenter(find.byTooltip('Изменить тип')).dy,
       moreOrLessEquals(tester.getCenter(find.text('Подмена')).dy, epsilon: 8),
     );
+    // Поле подмены — той же ширины, что и поле даты.
+    expect(
+      tester.getSize(find.byType(NumberFormField)).width,
+      moreOrLessEquals(
+          tester.getSize(find.byType(FormDateTimeField)).width, epsilon: 1),
+    );
 
     // Карандаш → список → сифонка: та же строка, но без поля ввода.
     await tester.tap(find.byTooltip('Изменить тип'));

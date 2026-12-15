@@ -10,6 +10,9 @@ import '../../../widgets/wizard_form_sheet.dart';
 // (после вычета кнопки и промежутка). 1:1 = поля одинаковой ширины.
 const int _kTotalFlex = 1;
 const int _kDosageFlex = 1;
+// Шрифт метки ВНУТРИ поля (пока поле пустое и не в фокусе):
+// стандартный не помещается в поля 1:1.
+const double _kFieldLabelFontSize = 12;
 // Шрифт подписи «Объём аквариума» под полями.
 const double _kVolumeCaptionFontSize = 11;
 // Промежуток между полями.
@@ -361,6 +364,7 @@ class _FertilizerFormState extends State<FertilizerForm> {
                       focusNode: _totalFocus,
                       label: _kTotalLabel,
                       decimal: true,
+                      labelFontSize: _kFieldLabelFontSize,
                     ),
                   ),
                   const SizedBox(width: _kFieldGap),
@@ -371,6 +375,7 @@ class _FertilizerFormState extends State<FertilizerForm> {
                       focusNode: _dosageFocus,
                       label: _kDosageLabel,
                       decimal: true,
+                      labelFontSize: _kFieldLabelFontSize,
                     ),
                   ),
                   IconButton(
