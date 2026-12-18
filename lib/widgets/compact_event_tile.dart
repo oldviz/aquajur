@@ -28,6 +28,10 @@ class CompactEventTile extends StatelessWidget {
   final String title;
   final String value;
   final TextStyle? valueStyle;
+
+  /// Произвольный виджет в слоте значения (например, пиктограмма
+  /// причины + число). Если задан, заменяет текстовое [value].
+  final Widget? valueWidget;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -50,6 +54,7 @@ class CompactEventTile extends StatelessWidget {
     required this.title,
     this.value = '',
     this.valueStyle,
+    this.valueWidget,
     required this.onEdit,
     required this.onDelete,
     this.titleMaxLines = 1,
@@ -85,7 +90,12 @@ class CompactEventTile extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (value.isNotEmpty)
+          if (valueWidget != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: valueWidget,
+            )
+          else if (value.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ConstrainedBox(

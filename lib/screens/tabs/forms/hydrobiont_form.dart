@@ -1,9 +1,12 @@
 // lib/screens/tabs/forms/hydrobiont_form.dart
 import 'package:material_ui/material_ui.dart';
+import '../../../core/app_theme.dart';
 import '../../../core/catalog.dart';
+import '../../../core/hydrobiont_reasons.dart';
 import '../../../database/app_database.dart';
 import '../../../widgets/form_helpers.dart';
 import '../../../widgets/hydrobiont_icons/hydrobiont_glyph.dart';
+import '../../../widgets/hydrobiont_icons/hydrobiont_reason_glyph.dart';
 import '../../../widgets/type_picker.dart';
 import '../../../widgets/wizard_form_sheet.dart';
 
@@ -43,6 +46,7 @@ class _HydrobiontFormState extends State<HydrobiontForm> {
   late _HydrobiontStep _step;
   late String _hType;
   late String _action;
+  late String _reason;
 
   late final TextEditingController _species = TextEditingController(
     text: widget.existing?.species ?? widget.presetSpecies ?? '',
@@ -64,6 +68,9 @@ class _HydrobiontFormState extends State<HydrobiontForm> {
     super.initState();
     _date = widget.existing?.actionDate ?? DateTime.now();
     _action = widget.existing?.action ?? widget.presetAction ?? 'added';
+    _reason = widget.existing != null
+        ? normalizeReason(widget.existing!.reason, _action)
+        : defaultReasonForAction(_action);
     _hType = widget.existing?.hydrobiontType ?? widget.presetType ?? '';
 
     _step = _hType.isEmpty ? _HydrobiontStep.type : _HydrobiontStep.details;
@@ -119,6 +126,7 @@ class _HydrobiontFormState extends State<HydrobiontForm> {
       _action,
       _hType,
       _date,
+      reason: _reason,
     );
 
     if (mounted) {
@@ -195,8 +203,53 @@ class _HydrobiontFormState extends State<HydrobiontForm> {
               ButtonSegment(value: 'removed', label: Text('Убрано')),
             ],
             selected: {_action},
-            onSelectionChanged: (s) => setState(() => _action = s.first),
+            onSelectionChanged: (s) => setState(() {
+              _action = s.first;
+              // Причина всегда из набора своего направления.
+              _reason = defaultReasonForAction(_action);
+            }),
           ),
+          // Причина движения: два варианта, зависят от направления.
+          Builder(builder: (context) {
+            final dark = colorScheme.brightness == Brightness.dark;
+            final positive =
+                dark ? AppColors.positiveDark : AppColors.positiveLight;
+            final negative =
+                dark ? AppColors.negativeDark : AppColors.negativeLight;
+            return SegmentedButton<String>(
+              segments: [
+                for (final r in reasonsForAction(_action))
+                  ButtonSegment(
+                    value: r.code,
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        HydrobiontReasonGlyph(
+                          reason: r.code,
+                          color: r.incoming ? positive : negative,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            r.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+              selected: {_reason},
+              onSelectionChanged: (s) => setState(() => _reason = s.first),
+              style: SegmentedButton.styleFrom(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                textStyle: const TextStyle(fontSize: 12),
+              ),
+            );
+          }),
           // Сохранение — в строке с датой, справа.
           Row(
             children: [

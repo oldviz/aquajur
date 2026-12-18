@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'connection_native.dart'
     if (dart.library.js_interop) 'connection_web.dart';
 import '../core/catalog.dart';
+import '../core/hydrobiont_reasons.dart';
 import '../core/notifications.dart';
 import '../core/util.dart';
 import 'tables.dart';
@@ -47,8 +48,10 @@ class AppDatabase extends _$AppDatabase {
   ///      переключателем внутри теста, отдельные типы pH удалены,
   ///      их измерения перенесены на единый pH.
   /// 17 — таблица правил напоминаний (NotificationRules).
+  /// 18 — причина движения обитателей (Hydrobionts.reason);
+  ///      старым записям присваивается обобщённая по направлению.
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 18;
 
   /// Имя единого теста pH. Должно совпадать с Catalog.
   static const String phTypeName = 'pH: Кислотность';
@@ -175,6 +178,15 @@ class AppDatabase extends _$AppDatabase {
           if (from < 17) {
             await m.create(notificationRules);
             await seedNotificationDefaults();
+          }
+
+          if (from < 18) {
+            await m.addColumn(hydrobionts, hydrobionts.reason);
+            await customStatement(
+              "UPDATE hydrobionts SET reason = "
+              "CASE WHEN action = 'removed' THEN 'rehome' ELSE 'stock' END "
+              "WHERE reason = ''",
+            );
           }
         },
       );

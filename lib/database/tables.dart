@@ -113,6 +113,9 @@ class Hydrobionts extends Table {
   TextColumn get species => text()();
   IntColumn get quantity => integer()();
   TextColumn get action => text()(); // 'added' or 'removed'
+  // Причина движения: stock/birth/rehome/death (core/hydrobiont_reasons).
+  // Пустое значение (старые бандлы) заменяется обобщённой по action.
+  TextColumn get reason => text().withDefault(const Constant(''))();
   TextColumn get hydrobiontType => text()();
   DateTimeColumn get actionDate => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();

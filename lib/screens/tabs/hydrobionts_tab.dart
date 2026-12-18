@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_theme.dart';
 import '../../core/catalog.dart';
+import '../../core/hydrobiont_reasons.dart';
 import '../../database/app_database.dart';
 import '../../services/hydrobiont_filter_service.dart';
 import '../../widgets/compact_event_tile.dart';
 import '../../widgets/event_tab_view.dart';
 import '../../widgets/hydrobiont_icons/hydrobiont_glyph.dart';
+import '../../widgets/hydrobiont_icons/hydrobiont_reason_glyph.dart';
 import '../../widgets/stable_form_sheet.dart';
 import '../../widgets/wizard_form_sheet.dart';
 import 'forms/hydrobiont_form.dart';
@@ -232,6 +234,7 @@ class HydrobiontsTabState extends State<HydrobiontsTab> {
               h.action,
               h.hydrobiontType,
               h.actionDate,
+              reason: h.reason,
             );
           },
         ),
@@ -264,6 +267,7 @@ class HydrobiontsTabState extends State<HydrobiontsTab> {
               final color = added
                   ? (dark ? AppColors.positiveDark : AppColors.positiveLight)
                   : (dark ? AppColors.negativeDark : AppColors.negativeLight);
+              final reason = normalizeReason(item.reason, item.action);
               return CompactEventTile(
                 leading: HydrobiontGlyph(
                   type: item.hydrobiontType,
@@ -271,7 +275,29 @@ class HydrobiontsTabState extends State<HydrobiontsTab> {
                   size: 28,
                 ),
                 title: item.species,
-                value: item.quantity.toString(),
+                // В слоте значения — пиктограмма причины и количество.
+                valueWidget: Tooltip(
+                  message: reasonByCode(reason, item.action).label,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      HydrobiontReasonGlyph(
+                        reason: reason,
+                        color: color,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${item.quantity}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: color,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 onEdit: () => _handleOpenForm(existing: item),
                 onDelete: () => _deleteWithUndo(item),
               );
@@ -752,6 +778,7 @@ class _SpeciesSheetState extends State<_SpeciesSheet> {
               h.action,
               h.hydrobiontType,
               h.actionDate,
+              reason: h.reason,
             );
           },
         ),
@@ -915,12 +942,15 @@ class _SpeciesSheetState extends State<_SpeciesSheet> {
             else
               for (final h in records)
                 CompactEventTile(
-                  leading: Icon(
-                    h.action == 'added'
-                        ? Icons.add_circle_outline
-                        : Icons.remove_circle_outline,
-                    size: 22,
-                    color: h.action == 'added' ? positive : negative,
+                  leading: Tooltip(
+                    message: reasonByCode(
+                            normalizeReason(h.reason, h.action), h.action)
+                        .label,
+                    child: HydrobiontReasonGlyph(
+                      reason: normalizeReason(h.reason, h.action),
+                      color: h.action == 'added' ? positive : negative,
+                      size: 22,
+                    ),
                   ),
                   title: _fmt(h.actionDate),
                   value:

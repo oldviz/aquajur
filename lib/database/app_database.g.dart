@@ -3229,6 +3229,13 @@ class $HydrobiontsTable extends Hydrobionts
   late final GeneratedColumn<String> action = GeneratedColumn<String>(
       'action', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  @override
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+      'reason', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
   static const VerificationMeta _hydrobiontTypeMeta =
       const VerificationMeta('hydrobiontType');
   @override
@@ -3264,6 +3271,7 @@ class $HydrobiontsTable extends Hydrobionts
         species,
         quantity,
         action,
+        reason,
         hydrobiontType,
         actionDate,
         updatedAt,
@@ -3310,6 +3318,10 @@ class $HydrobiontsTable extends Hydrobionts
     } else if (isInserting) {
       context.missing(_actionMeta);
     }
+    if (data.containsKey('reason')) {
+      context.handle(_reasonMeta,
+          reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta));
+    }
     if (data.containsKey('hydrobiont_type')) {
       context.handle(
           _hydrobiontTypeMeta,
@@ -3355,6 +3367,8 @@ class $HydrobiontsTable extends Hydrobionts
           .read(DriftSqlType.int, data['${effectivePrefix}quantity'])!,
       action: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}action'])!,
+      reason: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}reason'])!,
       hydrobiontType: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}hydrobiont_type'])!,
       actionDate: attachedDatabase.typeMapping
@@ -3378,6 +3392,7 @@ class Hydrobiont extends DataClass implements Insertable<Hydrobiont> {
   final String species;
   final int quantity;
   final String action;
+  final String reason;
   final String hydrobiontType;
   final DateTime actionDate;
   final DateTime updatedAt;
@@ -3388,6 +3403,7 @@ class Hydrobiont extends DataClass implements Insertable<Hydrobiont> {
       required this.species,
       required this.quantity,
       required this.action,
+      required this.reason,
       required this.hydrobiontType,
       required this.actionDate,
       required this.updatedAt,
@@ -3400,6 +3416,7 @@ class Hydrobiont extends DataClass implements Insertable<Hydrobiont> {
     map['species'] = Variable<String>(species);
     map['quantity'] = Variable<int>(quantity);
     map['action'] = Variable<String>(action);
+    map['reason'] = Variable<String>(reason);
     map['hydrobiont_type'] = Variable<String>(hydrobiontType);
     map['action_date'] = Variable<DateTime>(actionDate);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -3414,6 +3431,7 @@ class Hydrobiont extends DataClass implements Insertable<Hydrobiont> {
       species: Value(species),
       quantity: Value(quantity),
       action: Value(action),
+      reason: Value(reason),
       hydrobiontType: Value(hydrobiontType),
       actionDate: Value(actionDate),
       updatedAt: Value(updatedAt),
@@ -3430,6 +3448,7 @@ class Hydrobiont extends DataClass implements Insertable<Hydrobiont> {
       species: serializer.fromJson<String>(json['species']),
       quantity: serializer.fromJson<int>(json['quantity']),
       action: serializer.fromJson<String>(json['action']),
+      reason: serializer.fromJson<String>(json['reason']),
       hydrobiontType: serializer.fromJson<String>(json['hydrobiontType']),
       actionDate: serializer.fromJson<DateTime>(json['actionDate']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -3445,6 +3464,7 @@ class Hydrobiont extends DataClass implements Insertable<Hydrobiont> {
       'species': serializer.toJson<String>(species),
       'quantity': serializer.toJson<int>(quantity),
       'action': serializer.toJson<String>(action),
+      'reason': serializer.toJson<String>(reason),
       'hydrobiontType': serializer.toJson<String>(hydrobiontType),
       'actionDate': serializer.toJson<DateTime>(actionDate),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -3458,6 +3478,7 @@ class Hydrobiont extends DataClass implements Insertable<Hydrobiont> {
           String? species,
           int? quantity,
           String? action,
+          String? reason,
           String? hydrobiontType,
           DateTime? actionDate,
           DateTime? updatedAt,
@@ -3468,6 +3489,7 @@ class Hydrobiont extends DataClass implements Insertable<Hydrobiont> {
         species: species ?? this.species,
         quantity: quantity ?? this.quantity,
         action: action ?? this.action,
+        reason: reason ?? this.reason,
         hydrobiontType: hydrobiontType ?? this.hydrobiontType,
         actionDate: actionDate ?? this.actionDate,
         updatedAt: updatedAt ?? this.updatedAt,
@@ -3481,6 +3503,7 @@ class Hydrobiont extends DataClass implements Insertable<Hydrobiont> {
       species: data.species.present ? data.species.value : this.species,
       quantity: data.quantity.present ? data.quantity.value : this.quantity,
       action: data.action.present ? data.action.value : this.action,
+      reason: data.reason.present ? data.reason.value : this.reason,
       hydrobiontType: data.hydrobiontType.present
           ? data.hydrobiontType.value
           : this.hydrobiontType,
@@ -3499,6 +3522,7 @@ class Hydrobiont extends DataClass implements Insertable<Hydrobiont> {
           ..write('species: $species, ')
           ..write('quantity: $quantity, ')
           ..write('action: $action, ')
+          ..write('reason: $reason, ')
           ..write('hydrobiontType: $hydrobiontType, ')
           ..write('actionDate: $actionDate, ')
           ..write('updatedAt: $updatedAt, ')
@@ -3509,7 +3533,7 @@ class Hydrobiont extends DataClass implements Insertable<Hydrobiont> {
 
   @override
   int get hashCode => Object.hash(id, aquariumId, species, quantity, action,
-      hydrobiontType, actionDate, updatedAt, deleted);
+      reason, hydrobiontType, actionDate, updatedAt, deleted);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3519,6 +3543,7 @@ class Hydrobiont extends DataClass implements Insertable<Hydrobiont> {
           other.species == this.species &&
           other.quantity == this.quantity &&
           other.action == this.action &&
+          other.reason == this.reason &&
           other.hydrobiontType == this.hydrobiontType &&
           other.actionDate == this.actionDate &&
           other.updatedAt == this.updatedAt &&
@@ -3531,6 +3556,7 @@ class HydrobiontsCompanion extends UpdateCompanion<Hydrobiont> {
   final Value<String> species;
   final Value<int> quantity;
   final Value<String> action;
+  final Value<String> reason;
   final Value<String> hydrobiontType;
   final Value<DateTime> actionDate;
   final Value<DateTime> updatedAt;
@@ -3542,6 +3568,7 @@ class HydrobiontsCompanion extends UpdateCompanion<Hydrobiont> {
     this.species = const Value.absent(),
     this.quantity = const Value.absent(),
     this.action = const Value.absent(),
+    this.reason = const Value.absent(),
     this.hydrobiontType = const Value.absent(),
     this.actionDate = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -3554,6 +3581,7 @@ class HydrobiontsCompanion extends UpdateCompanion<Hydrobiont> {
     required String species,
     required int quantity,
     required String action,
+    this.reason = const Value.absent(),
     required String hydrobiontType,
     required DateTime actionDate,
     required DateTime updatedAt,
@@ -3573,6 +3601,7 @@ class HydrobiontsCompanion extends UpdateCompanion<Hydrobiont> {
     Expression<String>? species,
     Expression<int>? quantity,
     Expression<String>? action,
+    Expression<String>? reason,
     Expression<String>? hydrobiontType,
     Expression<DateTime>? actionDate,
     Expression<DateTime>? updatedAt,
@@ -3585,6 +3614,7 @@ class HydrobiontsCompanion extends UpdateCompanion<Hydrobiont> {
       if (species != null) 'species': species,
       if (quantity != null) 'quantity': quantity,
       if (action != null) 'action': action,
+      if (reason != null) 'reason': reason,
       if (hydrobiontType != null) 'hydrobiont_type': hydrobiontType,
       if (actionDate != null) 'action_date': actionDate,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -3599,6 +3629,7 @@ class HydrobiontsCompanion extends UpdateCompanion<Hydrobiont> {
       Value<String>? species,
       Value<int>? quantity,
       Value<String>? action,
+      Value<String>? reason,
       Value<String>? hydrobiontType,
       Value<DateTime>? actionDate,
       Value<DateTime>? updatedAt,
@@ -3610,6 +3641,7 @@ class HydrobiontsCompanion extends UpdateCompanion<Hydrobiont> {
       species: species ?? this.species,
       quantity: quantity ?? this.quantity,
       action: action ?? this.action,
+      reason: reason ?? this.reason,
       hydrobiontType: hydrobiontType ?? this.hydrobiontType,
       actionDate: actionDate ?? this.actionDate,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -3635,6 +3667,9 @@ class HydrobiontsCompanion extends UpdateCompanion<Hydrobiont> {
     }
     if (action.present) {
       map['action'] = Variable<String>(action.value);
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
     }
     if (hydrobiontType.present) {
       map['hydrobiont_type'] = Variable<String>(hydrobiontType.value);
@@ -3662,6 +3697,7 @@ class HydrobiontsCompanion extends UpdateCompanion<Hydrobiont> {
           ..write('species: $species, ')
           ..write('quantity: $quantity, ')
           ..write('action: $action, ')
+          ..write('reason: $reason, ')
           ..write('hydrobiontType: $hydrobiontType, ')
           ..write('actionDate: $actionDate, ')
           ..write('updatedAt: $updatedAt, ')
@@ -7518,6 +7554,7 @@ typedef $$HydrobiontsTableCreateCompanionBuilder = HydrobiontsCompanion
   required String species,
   required int quantity,
   required String action,
+  Value<String> reason,
   required String hydrobiontType,
   required DateTime actionDate,
   required DateTime updatedAt,
@@ -7531,6 +7568,7 @@ typedef $$HydrobiontsTableUpdateCompanionBuilder = HydrobiontsCompanion
   Value<String> species,
   Value<int> quantity,
   Value<String> action,
+  Value<String> reason,
   Value<String> hydrobiontType,
   Value<DateTime> actionDate,
   Value<DateTime> updatedAt,
@@ -7577,6 +7615,9 @@ class $$HydrobiontsTableFilterComposer
 
   ColumnFilters<String> get action => $composableBuilder(
       column: $table.action, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get reason => $composableBuilder(
+      column: $table.reason, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get hydrobiontType => $composableBuilder(
       column: $table.hydrobiontType,
@@ -7633,6 +7674,9 @@ class $$HydrobiontsTableOrderingComposer
   ColumnOrderings<String> get action => $composableBuilder(
       column: $table.action, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get reason => $composableBuilder(
+      column: $table.reason, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get hydrobiontType => $composableBuilder(
       column: $table.hydrobiontType,
       builder: (column) => ColumnOrderings(column));
@@ -7687,6 +7731,9 @@ class $$HydrobiontsTableAnnotationComposer
 
   GeneratedColumn<String> get action =>
       $composableBuilder(column: $table.action, builder: (column) => column);
+
+  GeneratedColumn<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => column);
 
   GeneratedColumn<String> get hydrobiontType => $composableBuilder(
       column: $table.hydrobiontType, builder: (column) => column);
@@ -7749,6 +7796,7 @@ class $$HydrobiontsTableTableManager extends RootTableManager<
             Value<String> species = const Value.absent(),
             Value<int> quantity = const Value.absent(),
             Value<String> action = const Value.absent(),
+            Value<String> reason = const Value.absent(),
             Value<String> hydrobiontType = const Value.absent(),
             Value<DateTime> actionDate = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
@@ -7761,6 +7809,7 @@ class $$HydrobiontsTableTableManager extends RootTableManager<
             species: species,
             quantity: quantity,
             action: action,
+            reason: reason,
             hydrobiontType: hydrobiontType,
             actionDate: actionDate,
             updatedAt: updatedAt,
@@ -7773,6 +7822,7 @@ class $$HydrobiontsTableTableManager extends RootTableManager<
             required String species,
             required int quantity,
             required String action,
+            Value<String> reason = const Value.absent(),
             required String hydrobiontType,
             required DateTime actionDate,
             required DateTime updatedAt,
@@ -7785,6 +7835,7 @@ class $$HydrobiontsTableTableManager extends RootTableManager<
             species: species,
             quantity: quantity,
             action: action,
+            reason: reason,
             hydrobiontType: hydrobiontType,
             actionDate: actionDate,
             updatedAt: updatedAt,

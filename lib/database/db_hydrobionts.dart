@@ -22,8 +22,9 @@ extension HydrobiontsRepo on AppDatabase {
     int qty,
     String action,
     String hType,
-    DateTime date,
-  ) async {
+    DateTime date, {
+    String? reason,
+  }) async {
     final now = DateTime.now();
 
     await into(hydrobionts).insert(
@@ -33,6 +34,7 @@ extension HydrobiontsRepo on AppDatabase {
         species: species,
         quantity: qty,
         action: action,
+        reason: Value(normalizeReason(reason, action)),
         hydrobiontType: hType,
         actionDate: date,
         updatedAt: now,

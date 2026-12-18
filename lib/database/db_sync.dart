@@ -466,12 +466,16 @@ extension DbSync on AppDatabase {
   }
 
   HydrobiontsCompanion _hydrobiontFromRow(Map<String, dynamic> row) {
+    final action = _asString(row[hydrobionts.action.name]);
     return HydrobiontsCompanion.insert(
       id: _asString(row[hydrobionts.id.name]),
       aquariumId: _asString(row[hydrobionts.aquariumId.name]),
       species: _asString(row[hydrobionts.species.name]),
       quantity: _asInt(row[hydrobionts.quantity.name]),
-      action: _asString(row[hydrobionts.action.name]),
+      action: action,
+      // Старые бандлы без причины — обобщённая по направлению.
+      reason: Value(normalizeReason(
+          row[hydrobionts.reason.name] as String?, action)),
       hydrobiontType: _asString(row[hydrobionts.hydrobiontType.name]),
       actionDate: _asDate(row[hydrobionts.actionDate.name]),
       updatedAt: _asDate(row[hydrobionts.updatedAt.name]),
