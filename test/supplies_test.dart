@@ -11,6 +11,7 @@ import 'package:aquarium_journal/screens/knowledge_base_screen.dart';
 import 'package:aquarium_journal/services/encyclopedia_service.dart';
 import 'package:aquarium_journal/services/notification_service.dart';
 import 'package:aquarium_journal/services/reminder_engine.dart';
+import 'package:aquarium_journal/widgets/form_helpers.dart';
 import 'package:aquarium_journal/widgets/type_picker.dart';
 
 void main() {
@@ -350,8 +351,10 @@ void main() {
         (tester) async {
       tester.view.physicalSize = const Size(393, 850);
       tester.view.devicePixelRatio = 1.0;
+      tester.view.viewPadding = const FakeViewPadding(top: 30);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewPadding);
 
       await tester.pumpWidget(wrap());
       await tester.pumpAndSettle();
@@ -367,17 +370,31 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
+      // Окно формы не перекрывает статус-бар (30 px).
+      expect(
+        tester.getTopLeft(find.text('Корма')).dy,
+        greaterThan(30),
+      );
+
       await tester.enterText(
         find.widgetWithText(TextField, 'Бренд: Название'),
         'Tetra: Хлопья',
       );
-      // Ёмкость упаковки: 100 мл.
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Ёмкость упаковки'),
-        '100',
-      );
+      // Ёмкость упаковки: 100 мл. Ширина поля не меняется при
+      // переключении единиц (галочка выбранного сегмента убрана).
+      final capacityFinder = find.widgetWithText(TextField, 'Ёмкость упаковки');
+      await tester.enterText(capacityFinder, '100');
+      final widthBefore = tester.getSize(capacityFinder).width;
       await tester.tap(find.text('мл'));
       await tester.pumpAndSettle();
+      expect(tester.getSize(capacityFinder).width, widthBefore);
+
+      // Поля дат одной ширины (у покупки справа резерв под кнопку).
+      final dates = find.byType(FormDateTimeField);
+      expect(
+        tester.getSize(dates.at(0)).width,
+        moreOrLessEquals(tester.getSize(dates.at(1)).width, epsilon: 1),
+      );
 
       // Кнопка сканера штрихкода на месте.
       expect(find.byTooltip('Сканировать штрихкод'), findsOneWidget);

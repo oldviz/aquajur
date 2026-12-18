@@ -255,10 +255,13 @@ class _SupplyFormState extends State<SupplyForm> {
                 ),
               ),
               const SizedBox(width: 8),
+              // Без галочки выбранного сегмента: иначе ширина кнопок
+              // меняется при переключении и поле ёмкости «гуляет».
               SegmentedButton<String>(
+                showSelectedIcon: false,
                 segments: const [
-                  ButtonSegment(value: 'g', label: Text('г')),
                   ButtonSegment(value: 'ml', label: Text('мл')),
+                  ButtonSegment(value: 'g', label: Text('г')),
                 ],
                 selected: {_packageUnit},
                 onSelectionChanged: (s) =>
@@ -273,10 +276,19 @@ class _SupplyFormState extends State<SupplyForm> {
           ),
           // Даты — по отдельной строке: вдвоём не помещаются.
           // Сохранение — в строке с датой срока (контракт форм).
-          FormDateTimeField(
-            label: 'Покупка',
-            value: _purchase,
-            onChanged: (d) => setState(() => _purchase = d),
+          // У поля покупки справа резерв 48 px под кнопку, которой
+          // у этой строки нет — оба поля одной ширины.
+          Row(
+            children: [
+              Expanded(
+                child: FormDateTimeField(
+                  label: 'Покупка',
+                  value: _purchase,
+                  onChanged: (d) => setState(() => _purchase = d),
+                ),
+              ),
+              const SizedBox(width: 48),
+            ],
           ),
           Row(
             children: [

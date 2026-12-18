@@ -186,9 +186,14 @@ class _WizardFormContainerState extends State<_WizardFormContainer>
     // свободной зоны — так окно ниже и ближе к полю ввода.
     final bottomPadding = centered ? targetBottom + 16 : targetBottom;
 
+    // Верхняя граница окна — ниже статус-бара (часы, заряд и т.п.),
+    // иначе высокая форма перекрывает его. +12 — зазор, чтобы и
+    // выступающий крестик закрытия не попадал в статус-бар.
+    final topInset = math.max(16.0, mq.viewPadding.top + 12);
+
     final availableHeight = math.max(
       220.0,
-      mq.size.height - mq.viewPadding.top - bottomPadding - 16,
+      mq.size.height - topInset - bottomPadding - 16,
     );
 
     final borderColor = Color.lerp(
@@ -305,7 +310,7 @@ class _WizardFormContainerState extends State<_WizardFormContainer>
                       ? const Duration(milliseconds: 220)
                       : const Duration(milliseconds: 120),
               curve: centered ? Curves.easeInOutCubic : Curves.easeOut,
-              padding: EdgeInsets.fromLTRB(16, 16, 16, bottomPadding),
+              padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomPadding),
               child: Align(
                 alignment: Alignment.bottomCenter,
                 child: ConstrainedBox(
