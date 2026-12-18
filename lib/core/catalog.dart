@@ -56,6 +56,30 @@ abstract final class Catalog {
     'Моллюски',
   ];
 
+  /// Типы запасов (вкладка «Запасы» на экране «База знаний»).
+  static const supplyTypes = <String>[
+    'Корма',
+    'Тесты',
+    'Лекарства',
+    'Удобрения',
+    'Другое',
+  ];
+
+  static IconData supplyIcon(String type) {
+    switch (type) {
+      case 'Корма':
+        return Icons.set_meal_outlined;
+      case 'Тесты':
+        return Icons.science_outlined;
+      case 'Лекарства':
+        return Icons.medication_outlined;
+      case 'Удобрения':
+        return Icons.eco_outlined;
+      default:
+        return Icons.category_outlined;
+    }
+  }
+
   static const waterChangeType = 'Подмена';
 
   static bool isWaterChange(String type) => type == waterChangeType;

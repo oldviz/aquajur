@@ -181,4 +181,61 @@ class NotificationService extends ChangeNotifier {
     }
     return max;
   }
+
+  // ── Запасы: напоминания об истечении срока годности ──────────────
+
+  /// Ключ отметки одноразового предупреждения. Дата якоря в ключе:
+  /// при сдвиге срока годности предупреждение считается заново.
+  static String _kSupplyFire(String id, int offset, DateTime anchor) =>
+      'supply_fire_${id}_${offset}_'
+      '${anchor.year}${anchor.month.toString().padLeft(2, '0')}'
+      '${anchor.day.toString().padLeft(2, '0')}';
+
+  /// Время (миллисекунды), на которое ставился будильник одноразового
+  /// предупреждения. null — ещё не ставился.
+  Future<int?> supplyFireMark(String id, int offset, DateTime anchor) async =>
+      _prefs?.getInt(_kSupplyFire(id, offset, anchor));
+
+  Future<void> setSupplyFireMark(
+          String id, int offset, DateTime anchor, int millis) async =>
+      _prefs?.setInt(_kSupplyFire(id, offset, anchor), millis);
+
+  /// Напоминания по запасам (глобальные, не по аквариумам):
+  /// за 30 и 7 дней — одноразовые (с догоном при следующем запуске,
+  /// если приложение не открывали в день предупреждения), в день
+  /// истечения — ежедневные, пока запись активна. Возвращает все
+  /// ещё не доставленные якоря; планировщик сам решает, какие ставить.
+  Future<List<SupplyDue>> computeSupplyReminders() async {
+    if (!globalEnabled) return [];
+    final now = DateTime.now();
+    final items = await db.activeSupplies();
+    final result = <SupplyDue>[];
+
+    for (final s in items) {
+      final expiry =
+          effectiveExpiry(s.expiryDate, s.openedAt, s.shelfLifeMonths);
+      final anchors = supplyAnchors(expiry);
+      for (var i = 0; i < kSupplyReminderOffsets.length; i++) {
+        final offset = kSupplyReminderOffsets[i];
+        final anchor = anchors[i];
+        if (offset != 0) {
+          final mark = await supplyFireMark(s.id, offset, anchor);
+          if (mark != null && mark <= now.millisecondsSinceEpoch) {
+            continue; // уже доставлено
+          }
+        }
+        result.add(SupplyDue(
+          supplyId: s.id,
+          name: s.name,
+          type: s.supplyType,
+          expiry: expiry,
+          anchor: anchor,
+          offsetDays: offset,
+        ));
+      }
+    }
+
+    result.sort((a, b) => a.anchor.compareTo(b.anchor));
+    return result;
+  }
 }

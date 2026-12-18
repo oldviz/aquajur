@@ -6,6 +6,7 @@ import '../database/app_database.dart';
 import '../services/ui_refresh_signal.dart';
 import '../services/ha_service.dart';
 import 'aquarium_detail_screen.dart';
+import 'knowledge_base_screen.dart';
 import 'settings_screen.dart';
 import 'aquarium_form_screen.dart';
 import 'ha_temperature_chart_screen.dart';
@@ -253,6 +254,12 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(_isRefreshing ? Icons.autorenew : Icons.refresh),
             onPressed: _isRefreshing ? null : _refreshHaStates,
             tooltip: 'Обновить температуру и свет',
+          ),
+          IconButton(
+            icon: const Icon(Icons.inventory_2_outlined),
+            onPressed: () =>
+                _pushAndRefresh(KnowledgeBaseScreen(db: widget.db)),
+            tooltip: 'База знаний',
           ),
           IconButton(
             icon: const Icon(Icons.settings),

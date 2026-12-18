@@ -12,7 +12,6 @@ import 'tabs/fertilizers_tab.dart';
 import 'tabs/maintenance_tab.dart';
 import 'tabs/hydrobionts_tab.dart';
 import 'tabs/notes_tab.dart';
-import 'tabs/encyclopedia_tab.dart';
 
 // Импорты форм (для создания виджетов внутри шторки)
 import 'tabs/forms/test_form.dart';
@@ -51,11 +50,7 @@ class _AquariumDetailScreenState extends State<AquariumDetailScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 6, vsync: this);
-    // Перестраиваем FAB при смене вкладки (на Справочнике он скрыт).
-    _tabController.addListener(() {
-      if (mounted) setState(() {});
-    });
+    _tabController = TabController(length: 5, vsync: this);
     _currentAquarium = widget.aquarium;
   }
 
@@ -133,8 +128,6 @@ class _AquariumDetailScreenState extends State<AquariumDetailScreen>
       case 4:
         _openNoteForm();
         break;
-      // case 5: // Справочник — кнопка «+» отключена (см. build).
-      //   break;
     }
   }
 
@@ -231,15 +224,10 @@ class _AquariumDetailScreenState extends State<AquariumDetailScreen>
       
       floatingActionButtonLocation: const _StaticFabLocation(bottomMargin: 60.0, rightMargin: 60.0),
 
-      // На вкладке «Справочник» (индекс 5) кнопка «+» скрыта:
-      // записи ведутся JSON-файлами. Вариант FAB для Справочника
-      // оставлен закомментированным на случай возврата кнопки.
-      floatingActionButton: _tabController.index == 5
-          ? null // FloatingActionButton(onPressed: _handleFabPress, child: const Icon(Icons.add)),
-          : FloatingActionButton(
-              onPressed: _handleFabPress,
-              child: const Icon(Icons.add),
-            ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _handleFabPress,
+        child: const Icon(Icons.add),
+      ),
       
       body: SafeArea(
         top: true,
@@ -284,7 +272,6 @@ class _AquariumDetailScreenState extends State<AquariumDetailScreen>
                     Tab(text: 'Обслуживание', height: 36),
                     Tab(text: 'Обитатели', height: 36),
                     Tab(text: 'Заметки', height: 36),
-                    Tab(text: 'Справочник', height: 36),
                   ],
                 ),
               ),
@@ -328,7 +315,6 @@ class _AquariumDetailScreenState extends State<AquariumDetailScreen>
                     showAll: _showAll,
                     onShowAllChanged: _onShowAllChanged,
                   ),
-                  const EncyclopediaTab(),
                 ],
               ),
             ),

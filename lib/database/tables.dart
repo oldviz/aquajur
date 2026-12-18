@@ -137,6 +137,27 @@ class Notes extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Запасы (корма, тесты, лекарства…): одна запись = одна упаковка.
+/// Глобальные для всех аквариумов. Эффективный срок годности =
+/// минимум из напечатанного и «вскрытие + shelfLifeMonths».
+class Supplies extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()(); // «Бренд: Название»
+  TextColumn get supplyType => text()(); // Catalog.supplyTypes
+  DateTimeColumn get purchaseDate => dateTime()();
+  DateTimeColumn get expiryDate => dateTime()(); // напечатанный срок
+  DateTimeColumn get openedAt => dateTime().nullable()();
+  IntColumn get shelfLifeMonths => integer().nullable()();
+  TextColumn get barcode => text().withDefault(const Constant(''))();
+  BoolColumn get remind => boolean().withDefault(const Constant(true))();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class SyncMeta extends Table {
   TextColumn get key => text()();
   TextColumn get value => text()();

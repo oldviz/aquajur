@@ -12,22 +12,25 @@ class HydrobiontFilterService extends ChangeNotifier {
   static const _defaultPrefsKey = 'hydrobiont_visible_types';
 
   final String _prefsKey;
+  final List<String> _types;
 
   /// [prefsKey] позволяет создать независимый фильтр с тем же поведением
   /// (например, для Справочника), не смешивая состояние с обитателями.
-  HydrobiontFilterService({String prefsKey = _defaultPrefsKey})
-      : _prefsKey = prefsKey;
+  /// [types] — свой список типов (например, для Запасов).
+  HydrobiontFilterService({
+    String prefsKey = _defaultPrefsKey,
+    List<String>? types,
+  })  : _prefsKey = prefsKey,
+        _types = types ?? Catalog.hydrobiontTypes;
 
-  Set<String> _enabled = Catalog.hydrobiontTypes.toSet();
+  late Set<String> _enabled = _types.toSet();
   SharedPreferences? _prefs;
 
   Set<String> get enabledTypes => Set.unmodifiable(_enabled);
 
-  bool get allEnabled =>
-      Catalog.hydrobiontTypes.every((t) => _enabled.contains(t));
+  bool get allEnabled => _types.every((t) => _enabled.contains(t));
 
-  bool get noneEnabled =>
-      Catalog.hydrobiontTypes.every((t) => !_enabled.contains(t));
+  bool get noneEnabled => _types.every((t) => !_enabled.contains(t));
 
   Future<void> init() async {
     try {
@@ -35,11 +38,11 @@ class HydrobiontFilterService extends ChangeNotifier {
       if (_prefs?.containsKey(_prefsKey) ?? false) {
         _enabled = (_prefs!.getStringList(_prefsKey) ?? const []).toSet();
       } else {
-        _enabled = Catalog.hydrobiontTypes.toSet();
+        _enabled = _types.toSet();
       }
     } catch (e) {
       debugPrint('HydrobiontFilterService: ошибка чтения настроек — $e');
-      _enabled = Catalog.hydrobiontTypes.toSet();
+      _enabled = _types.toSet();
     }
     notifyListeners();
   }
@@ -47,12 +50,12 @@ class HydrobiontFilterService extends ChangeNotifier {
   /// Типы вне справочника (например, из импорта) не скрываем никогда,
   /// чтобы данные не пропадали из сводки без возможности их вернуть.
   bool isEnabled(String type) {
-    if (!Catalog.hydrobiontTypes.contains(type)) return true;
+    if (!_types.contains(type)) return true;
     return _enabled.contains(type);
   }
 
   Future<void> toggle(String type) async {
-    if (!Catalog.hydrobiontTypes.contains(type)) return;
+    if (!_types.contains(type)) return;
     if (_enabled.contains(type)) {
       _enabled.remove(type);
     } else {
@@ -63,7 +66,7 @@ class HydrobiontFilterService extends ChangeNotifier {
   }
 
   Future<void> enableAll() async {
-    _enabled = Catalog.hydrobiontTypes.toSet();
+    _enabled = _types.toSet();
     notifyListeners();
     await _persist();
   }

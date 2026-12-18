@@ -21,6 +21,7 @@ part 'db_maintenance.dart';
 part 'db_hydrobionts.dart';
 part 'db_notes.dart';
 part 'db_notifications.dart';
+part 'db_supplies.dart';
 
 @DriftDatabase(
   tables: [
@@ -33,6 +34,7 @@ part 'db_notifications.dart';
     MaintenanceRecords,
     Hydrobionts,
     Notes,
+    Supplies,
     SyncMeta,
     NotificationRules,
   ],
@@ -50,8 +52,9 @@ class AppDatabase extends _$AppDatabase {
   /// 17 — таблица правил напоминаний (NotificationRules).
   /// 18 — причина движения обитателей (Hydrobionts.reason);
   ///      старым записям присваивается обобщённая по направлению.
+  /// 19 — запасы (Supplies): корма/тесты/лекарства со сроками годности.
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 19;
 
   /// Имя единого теста pH. Должно совпадать с Catalog.
   static const String phTypeName = 'pH: Кислотность';
@@ -187,6 +190,10 @@ class AppDatabase extends _$AppDatabase {
               "CASE WHEN action = 'removed' THEN 'rehome' ELSE 'stock' END "
               "WHERE reason = ''",
             );
+          }
+
+          if (from < 19) {
+            await m.create(supplies);
           }
         },
       );

@@ -9,6 +9,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../core/notifications.dart';
 import '../database/app_database.dart';
 import '../screens/aquarium_detail_screen.dart';
+import '../screens/knowledge_base_screen.dart';
 import 'notification_service.dart';
 import 'reminder_engine.dart';
 
@@ -92,6 +93,7 @@ class NotificationScheduler {
       db.fertilizerApplications,
       db.notificationRules,
       db.aquariums,
+      db.supplies,
     })).listen((_) => _debouncedReschedule());
 
     // Настройки (тумблеры, время) применяем сразу, без debounce:
@@ -107,7 +109,7 @@ class NotificationScheduler {
     if (launch?.didNotificationLaunchApp ?? false) {
       final payload = launch!.notificationResponse?.payload;
       if (payload != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _openAquarium(payload));
+        WidgetsBinding.instance.addPostFrameCallback((_) => _openPayload(payload));
       }
     }
 
@@ -334,6 +336,116 @@ class NotificationScheduler {
         }
       }
     }
+
+    // Запасы: сроки годности. Глобальная группа (не по аквариумам).
+    // Предупреждения за 30/7 дней — одноразовые будильники (ставятся
+    // заранее, чтобы сработать даже при закрытом приложении; отметка
+    // в настройках защищает от повтора). Истёкший срок — ежедневный
+    // повтор, пока запись активна.
+    final supplyDues = await service.computeSupplyReminders();
+    if (supplyDues.isNotEmpty) {
+      const groupKey = 'supplies';
+      tz.TZDateTime? earliest;
+      var anyOverdue = false;
+      final summaryDays = <DateTime>{};
+      var scheduledCount = 0;
+
+      for (final d in supplyDues) {
+        final key = 'supply|${d.supplyId}|${d.offsetDays}';
+        final title = d.offsetDays == 0
+            ? 'Срок годности истёк'
+            : 'Скоро истекает срок годности';
+        final body = d.offsetDays == 0
+            ? '${d.name} · ${d.type}'
+            : '${d.name} — осталось ${d.offsetDays} дн';
+
+        if (d.offsetDays == 0) {
+          final when = _nextOccurrence(d.anchor, hour, minute, now);
+          if (earliest == null || when.isBefore(earliest)) earliest = when;
+          if (!d.anchor.isAfter(now)) {
+            anyOverdue = true;
+            await _plugin.zonedSchedule(
+              id: _idFor(key),
+              title: title,
+              body: body,
+              scheduledDate: when,
+              notificationDetails: _details(groupKey, summary: false),
+              androidScheduleMode: mode,
+              matchDateTimeComponents: DateTimeComponents.time,
+              payload: groupKey,
+            );
+          } else {
+            for (var i = 0; i < _preArmDays; i++) {
+              final day = when.add(Duration(days: i));
+              summaryDays.add(DateTime(day.year, day.month, day.day));
+              await _plugin.zonedSchedule(
+                id: _idFor('$key|d$i'),
+                title: title,
+                body: body,
+                scheduledDate: day,
+                notificationDetails: _details(groupKey, summary: false),
+                androidScheduleMode: mode,
+                payload: groupKey,
+              );
+            }
+          }
+          scheduledCount++;
+        } else {
+          final mark = await service.supplyFireMark(
+              d.supplyId, d.offsetDays, d.anchor);
+          final target = mark != null
+              ? tz.TZDateTime.fromMillisecondsSinceEpoch(tz.local, mark)
+              : _nextOccurrence(d.anchor, hour, minute, now);
+          if (!target.isAfter(now)) continue; // уже доставлено
+          if (earliest == null || target.isBefore(earliest)) {
+            earliest = target;
+          }
+          summaryDays.add(DateTime(target.year, target.month, target.day));
+          await _plugin.zonedSchedule(
+            id: _idFor(key),
+            title: title,
+            body: body,
+            scheduledDate: target,
+            notificationDetails: _details(groupKey, summary: false),
+            androidScheduleMode: mode,
+            payload: groupKey,
+          );
+          await service.setSupplyFireMark(
+              d.supplyId, d.offsetDays, d.anchor, target.millisecondsSinceEpoch);
+          scheduledCount++;
+        }
+      }
+
+      if (scheduledCount > 1) {
+        final summaryTitle = 'Запасы: сроки годности';
+        final summaryBody = supplyDues.map((d) => d.name).toSet().join(', ');
+        if (anyOverdue) {
+          await _plugin.zonedSchedule(
+            id: _idFor('summary|$groupKey'),
+            title: summaryTitle,
+            body: summaryBody,
+            scheduledDate: earliest!,
+            notificationDetails: _details(groupKey, summary: true),
+            androidScheduleMode: mode,
+            matchDateTimeComponents: DateTimeComponents.time,
+            payload: groupKey,
+          );
+        } else {
+          for (final day in summaryDays) {
+            await _plugin.zonedSchedule(
+              id: _idFor('summary|$groupKey|${day.toIso8601String()}'),
+              title: summaryTitle,
+              body: summaryBody,
+              scheduledDate: tz.TZDateTime(
+                  tz.local, day.year, day.month, day.day, hour, minute),
+              notificationDetails: _details(groupKey, summary: true),
+              androidScheduleMode: mode,
+              payload: groupKey,
+            );
+          }
+        }
+      }
+    }
   }
 
   tz.TZDateTime _nextOccurrence(
@@ -404,7 +516,25 @@ class NotificationScheduler {
 
   void _onTap(NotificationResponse response) {
     final payload = response.payload;
-    if (payload != null) _openAquarium(payload);
+    if (payload != null) _openPayload(payload);
+  }
+
+  void _openPayload(String payload) {
+    if (payload == 'supplies') {
+      _openKnowledgeBase();
+    } else {
+      _openAquarium(payload);
+    }
+  }
+
+  /// Тап по напоминанию о сроке годности — экран «База знаний»,
+  /// вкладка «Запасы».
+  void _openKnowledgeBase() {
+    final nav = navigatorKey.currentState;
+    if (nav == null) return;
+    nav.push(MaterialPageRoute(
+      builder: (_) => KnowledgeBaseScreen(db: db, initialTab: 1),
+    ));
   }
 
   Future<void> _openAquarium(String id) async {

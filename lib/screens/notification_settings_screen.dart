@@ -240,6 +240,59 @@ class _NotificationSettingsScreenState
               },
             ),
           ),
+          // Запасы: ближайшие срабатывания по срокам годности.
+          ValueListenableBuilder<int>(
+            valueListenable:
+                context.read<NotificationScheduler>().scheduleRevision,
+            builder: (context, _, __) => FutureBuilder<List<SupplyDue>>(
+              future: service.computeSupplyReminders(),
+              builder: (context, snap) {
+                final dues = snap.data ?? [];
+                if (!service.globalEnabled || dues.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                final now = DateTime.now();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 8),
+                    Text(
+                      'Запасы',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    for (final d in dues)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${d.name} · ${d.offsetDays == 0 ? 'истёк' : 'за ${d.offsetDays} дн'}',
+                                style: TextStyle(
+                                    fontSize: 12, color: cs.onSurface),
+                              ),
+                            ),
+                            Text(
+                              _fmt(nextReminderOccurrence(
+                                  d.anchor, service.hour, service.minute, now)),
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: cs.primary),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
           const SizedBox(height: 16),
           _sectionHeader(cs, 'По умолчанию (для всех аквариумов)'),
           const SizedBox(height: 8),

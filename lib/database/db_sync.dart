@@ -31,6 +31,7 @@ extension DbSync on AppDatabase {
         maintenanceRecords.actualTableName,
         hydrobionts.actualTableName,
         notes.actualTableName,
+        supplies.actualTableName,
       ];
 
   Map<String, List<String>> get dateCols => {
@@ -61,6 +62,12 @@ extension DbSync on AppDatabase {
         notes.actualTableName: [
           notes.noteDate.name,
           notes.updatedAt.name,
+        ],
+        supplies.actualTableName: [
+          supplies.purchaseDate.name,
+          supplies.expiryDate.name,
+          supplies.openedAt.name,
+          supplies.updatedAt.name,
         ],
       };
 
@@ -365,7 +372,37 @@ extension DbSync on AppDatabase {
         upsert: (row) async => into(notes)
             .insert(_noteFromRow(row), mode: InsertMode.insertOrReplace),
       ),
+      _SyncTableTarget(
+        table: supplies.actualTableName,
+        idColumn: supplies.id.name,
+        updatedAtColumn: supplies.updatedAt.name,
+        upsert: (row) async => into(supplies)
+            .insert(_supplyFromRow(row), mode: InsertMode.insertOrReplace),
+      ),
     ];
+  }
+
+  SuppliesCompanion _supplyFromRow(Map<String, dynamic> row) {
+    return SuppliesCompanion.insert(
+      id: _asString(row[supplies.id.name]),
+      name: _asString(row[supplies.name.name]),
+      supplyType: _asString(row[supplies.supplyType.name]),
+      purchaseDate: _asDate(row[supplies.purchaseDate.name]),
+      expiryDate: _asDate(row[supplies.expiryDate.name]),
+      openedAt: Value(_asNullableDate(row[supplies.openedAt.name])),
+      shelfLifeMonths: Value(row[supplies.shelfLifeMonths.name] == null
+          ? null
+          : _asInt(row[supplies.shelfLifeMonths.name])),
+      barcode: Value(_asStringOrNull(row[supplies.barcode.name]) ?? ''),
+      remind: Value(row[supplies.remind.name] == null
+          ? true
+          : _asBool(row[supplies.remind.name])),
+      archived: Value(row[supplies.archived.name] == null
+          ? false
+          : _asBool(row[supplies.archived.name])),
+      updatedAt: _asDate(row[supplies.updatedAt.name]),
+      deleted: Value(_asBool(row[supplies.deleted.name])),
+    );
   }
 
   AquariumsCompanion _aquariumFromRow(Map<String, dynamic> row) {

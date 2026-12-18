@@ -4061,6 +4061,615 @@ class NotesCompanion extends UpdateCompanion<Note> {
   }
 }
 
+class $SuppliesTable extends Supplies with TableInfo<$SuppliesTable, Supply> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SuppliesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _supplyTypeMeta =
+      const VerificationMeta('supplyType');
+  @override
+  late final GeneratedColumn<String> supplyType = GeneratedColumn<String>(
+      'supply_type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _purchaseDateMeta =
+      const VerificationMeta('purchaseDate');
+  @override
+  late final GeneratedColumn<DateTime> purchaseDate = GeneratedColumn<DateTime>(
+      'purchase_date', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _expiryDateMeta =
+      const VerificationMeta('expiryDate');
+  @override
+  late final GeneratedColumn<DateTime> expiryDate = GeneratedColumn<DateTime>(
+      'expiry_date', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _openedAtMeta =
+      const VerificationMeta('openedAt');
+  @override
+  late final GeneratedColumn<DateTime> openedAt = GeneratedColumn<DateTime>(
+      'opened_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _shelfLifeMonthsMeta =
+      const VerificationMeta('shelfLifeMonths');
+  @override
+  late final GeneratedColumn<int> shelfLifeMonths = GeneratedColumn<int>(
+      'shelf_life_months', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _barcodeMeta =
+      const VerificationMeta('barcode');
+  @override
+  late final GeneratedColumn<String> barcode = GeneratedColumn<String>(
+      'barcode', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _remindMeta = const VerificationMeta('remind');
+  @override
+  late final GeneratedColumn<bool> remind = GeneratedColumn<bool>(
+      'remind', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("remind" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _archivedMeta =
+      const VerificationMeta('archived');
+  @override
+  late final GeneratedColumn<bool> archived = GeneratedColumn<bool>(
+      'archived', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("archived" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _deletedMeta =
+      const VerificationMeta('deleted');
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+      'deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        name,
+        supplyType,
+        purchaseDate,
+        expiryDate,
+        openedAt,
+        shelfLifeMonths,
+        barcode,
+        remind,
+        archived,
+        updatedAt,
+        deleted
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'supplies';
+  @override
+  VerificationContext validateIntegrity(Insertable<Supply> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('supply_type')) {
+      context.handle(
+          _supplyTypeMeta,
+          supplyType.isAcceptableOrUnknown(
+              data['supply_type']!, _supplyTypeMeta));
+    } else if (isInserting) {
+      context.missing(_supplyTypeMeta);
+    }
+    if (data.containsKey('purchase_date')) {
+      context.handle(
+          _purchaseDateMeta,
+          purchaseDate.isAcceptableOrUnknown(
+              data['purchase_date']!, _purchaseDateMeta));
+    } else if (isInserting) {
+      context.missing(_purchaseDateMeta);
+    }
+    if (data.containsKey('expiry_date')) {
+      context.handle(
+          _expiryDateMeta,
+          expiryDate.isAcceptableOrUnknown(
+              data['expiry_date']!, _expiryDateMeta));
+    } else if (isInserting) {
+      context.missing(_expiryDateMeta);
+    }
+    if (data.containsKey('opened_at')) {
+      context.handle(_openedAtMeta,
+          openedAt.isAcceptableOrUnknown(data['opened_at']!, _openedAtMeta));
+    }
+    if (data.containsKey('shelf_life_months')) {
+      context.handle(
+          _shelfLifeMonthsMeta,
+          shelfLifeMonths.isAcceptableOrUnknown(
+              data['shelf_life_months']!, _shelfLifeMonthsMeta));
+    }
+    if (data.containsKey('barcode')) {
+      context.handle(_barcodeMeta,
+          barcode.isAcceptableOrUnknown(data['barcode']!, _barcodeMeta));
+    }
+    if (data.containsKey('remind')) {
+      context.handle(_remindMeta,
+          remind.isAcceptableOrUnknown(data['remind']!, _remindMeta));
+    }
+    if (data.containsKey('archived')) {
+      context.handle(_archivedMeta,
+          archived.isAcceptableOrUnknown(data['archived']!, _archivedMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(_deletedMeta,
+          deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Supply map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Supply(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      supplyType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}supply_type'])!,
+      purchaseDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}purchase_date'])!,
+      expiryDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}expiry_date'])!,
+      openedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}opened_at']),
+      shelfLifeMonths: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}shelf_life_months']),
+      barcode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}barcode'])!,
+      remind: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}remind'])!,
+      archived: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}archived'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      deleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}deleted'])!,
+    );
+  }
+
+  @override
+  $SuppliesTable createAlias(String alias) {
+    return $SuppliesTable(attachedDatabase, alias);
+  }
+}
+
+class Supply extends DataClass implements Insertable<Supply> {
+  final String id;
+  final String name;
+  final String supplyType;
+  final DateTime purchaseDate;
+  final DateTime expiryDate;
+  final DateTime? openedAt;
+  final int? shelfLifeMonths;
+  final String barcode;
+  final bool remind;
+  final bool archived;
+  final DateTime updatedAt;
+  final bool deleted;
+  const Supply(
+      {required this.id,
+      required this.name,
+      required this.supplyType,
+      required this.purchaseDate,
+      required this.expiryDate,
+      this.openedAt,
+      this.shelfLifeMonths,
+      required this.barcode,
+      required this.remind,
+      required this.archived,
+      required this.updatedAt,
+      required this.deleted});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['supply_type'] = Variable<String>(supplyType);
+    map['purchase_date'] = Variable<DateTime>(purchaseDate);
+    map['expiry_date'] = Variable<DateTime>(expiryDate);
+    if (!nullToAbsent || openedAt != null) {
+      map['opened_at'] = Variable<DateTime>(openedAt);
+    }
+    if (!nullToAbsent || shelfLifeMonths != null) {
+      map['shelf_life_months'] = Variable<int>(shelfLifeMonths);
+    }
+    map['barcode'] = Variable<String>(barcode);
+    map['remind'] = Variable<bool>(remind);
+    map['archived'] = Variable<bool>(archived);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['deleted'] = Variable<bool>(deleted);
+    return map;
+  }
+
+  SuppliesCompanion toCompanion(bool nullToAbsent) {
+    return SuppliesCompanion(
+      id: Value(id),
+      name: Value(name),
+      supplyType: Value(supplyType),
+      purchaseDate: Value(purchaseDate),
+      expiryDate: Value(expiryDate),
+      openedAt: openedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(openedAt),
+      shelfLifeMonths: shelfLifeMonths == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shelfLifeMonths),
+      barcode: Value(barcode),
+      remind: Value(remind),
+      archived: Value(archived),
+      updatedAt: Value(updatedAt),
+      deleted: Value(deleted),
+    );
+  }
+
+  factory Supply.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Supply(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      supplyType: serializer.fromJson<String>(json['supplyType']),
+      purchaseDate: serializer.fromJson<DateTime>(json['purchaseDate']),
+      expiryDate: serializer.fromJson<DateTime>(json['expiryDate']),
+      openedAt: serializer.fromJson<DateTime?>(json['openedAt']),
+      shelfLifeMonths: serializer.fromJson<int?>(json['shelfLifeMonths']),
+      barcode: serializer.fromJson<String>(json['barcode']),
+      remind: serializer.fromJson<bool>(json['remind']),
+      archived: serializer.fromJson<bool>(json['archived']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'supplyType': serializer.toJson<String>(supplyType),
+      'purchaseDate': serializer.toJson<DateTime>(purchaseDate),
+      'expiryDate': serializer.toJson<DateTime>(expiryDate),
+      'openedAt': serializer.toJson<DateTime?>(openedAt),
+      'shelfLifeMonths': serializer.toJson<int?>(shelfLifeMonths),
+      'barcode': serializer.toJson<String>(barcode),
+      'remind': serializer.toJson<bool>(remind),
+      'archived': serializer.toJson<bool>(archived),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deleted': serializer.toJson<bool>(deleted),
+    };
+  }
+
+  Supply copyWith(
+          {String? id,
+          String? name,
+          String? supplyType,
+          DateTime? purchaseDate,
+          DateTime? expiryDate,
+          Value<DateTime?> openedAt = const Value.absent(),
+          Value<int?> shelfLifeMonths = const Value.absent(),
+          String? barcode,
+          bool? remind,
+          bool? archived,
+          DateTime? updatedAt,
+          bool? deleted}) =>
+      Supply(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        supplyType: supplyType ?? this.supplyType,
+        purchaseDate: purchaseDate ?? this.purchaseDate,
+        expiryDate: expiryDate ?? this.expiryDate,
+        openedAt: openedAt.present ? openedAt.value : this.openedAt,
+        shelfLifeMonths: shelfLifeMonths.present
+            ? shelfLifeMonths.value
+            : this.shelfLifeMonths,
+        barcode: barcode ?? this.barcode,
+        remind: remind ?? this.remind,
+        archived: archived ?? this.archived,
+        updatedAt: updatedAt ?? this.updatedAt,
+        deleted: deleted ?? this.deleted,
+      );
+  Supply copyWithCompanion(SuppliesCompanion data) {
+    return Supply(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      supplyType:
+          data.supplyType.present ? data.supplyType.value : this.supplyType,
+      purchaseDate: data.purchaseDate.present
+          ? data.purchaseDate.value
+          : this.purchaseDate,
+      expiryDate:
+          data.expiryDate.present ? data.expiryDate.value : this.expiryDate,
+      openedAt: data.openedAt.present ? data.openedAt.value : this.openedAt,
+      shelfLifeMonths: data.shelfLifeMonths.present
+          ? data.shelfLifeMonths.value
+          : this.shelfLifeMonths,
+      barcode: data.barcode.present ? data.barcode.value : this.barcode,
+      remind: data.remind.present ? data.remind.value : this.remind,
+      archived: data.archived.present ? data.archived.value : this.archived,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Supply(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('supplyType: $supplyType, ')
+          ..write('purchaseDate: $purchaseDate, ')
+          ..write('expiryDate: $expiryDate, ')
+          ..write('openedAt: $openedAt, ')
+          ..write('shelfLifeMonths: $shelfLifeMonths, ')
+          ..write('barcode: $barcode, ')
+          ..write('remind: $remind, ')
+          ..write('archived: $archived, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      name,
+      supplyType,
+      purchaseDate,
+      expiryDate,
+      openedAt,
+      shelfLifeMonths,
+      barcode,
+      remind,
+      archived,
+      updatedAt,
+      deleted);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Supply &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.supplyType == this.supplyType &&
+          other.purchaseDate == this.purchaseDate &&
+          other.expiryDate == this.expiryDate &&
+          other.openedAt == this.openedAt &&
+          other.shelfLifeMonths == this.shelfLifeMonths &&
+          other.barcode == this.barcode &&
+          other.remind == this.remind &&
+          other.archived == this.archived &&
+          other.updatedAt == this.updatedAt &&
+          other.deleted == this.deleted);
+}
+
+class SuppliesCompanion extends UpdateCompanion<Supply> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> supplyType;
+  final Value<DateTime> purchaseDate;
+  final Value<DateTime> expiryDate;
+  final Value<DateTime?> openedAt;
+  final Value<int?> shelfLifeMonths;
+  final Value<String> barcode;
+  final Value<bool> remind;
+  final Value<bool> archived;
+  final Value<DateTime> updatedAt;
+  final Value<bool> deleted;
+  final Value<int> rowid;
+  const SuppliesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.supplyType = const Value.absent(),
+    this.purchaseDate = const Value.absent(),
+    this.expiryDate = const Value.absent(),
+    this.openedAt = const Value.absent(),
+    this.shelfLifeMonths = const Value.absent(),
+    this.barcode = const Value.absent(),
+    this.remind = const Value.absent(),
+    this.archived = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SuppliesCompanion.insert({
+    required String id,
+    required String name,
+    required String supplyType,
+    required DateTime purchaseDate,
+    required DateTime expiryDate,
+    this.openedAt = const Value.absent(),
+    this.shelfLifeMonths = const Value.absent(),
+    this.barcode = const Value.absent(),
+    this.remind = const Value.absent(),
+    this.archived = const Value.absent(),
+    required DateTime updatedAt,
+    this.deleted = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        name = Value(name),
+        supplyType = Value(supplyType),
+        purchaseDate = Value(purchaseDate),
+        expiryDate = Value(expiryDate),
+        updatedAt = Value(updatedAt);
+  static Insertable<Supply> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? supplyType,
+    Expression<DateTime>? purchaseDate,
+    Expression<DateTime>? expiryDate,
+    Expression<DateTime>? openedAt,
+    Expression<int>? shelfLifeMonths,
+    Expression<String>? barcode,
+    Expression<bool>? remind,
+    Expression<bool>? archived,
+    Expression<DateTime>? updatedAt,
+    Expression<bool>? deleted,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (supplyType != null) 'supply_type': supplyType,
+      if (purchaseDate != null) 'purchase_date': purchaseDate,
+      if (expiryDate != null) 'expiry_date': expiryDate,
+      if (openedAt != null) 'opened_at': openedAt,
+      if (shelfLifeMonths != null) 'shelf_life_months': shelfLifeMonths,
+      if (barcode != null) 'barcode': barcode,
+      if (remind != null) 'remind': remind,
+      if (archived != null) 'archived': archived,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deleted != null) 'deleted': deleted,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SuppliesCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? name,
+      Value<String>? supplyType,
+      Value<DateTime>? purchaseDate,
+      Value<DateTime>? expiryDate,
+      Value<DateTime?>? openedAt,
+      Value<int?>? shelfLifeMonths,
+      Value<String>? barcode,
+      Value<bool>? remind,
+      Value<bool>? archived,
+      Value<DateTime>? updatedAt,
+      Value<bool>? deleted,
+      Value<int>? rowid}) {
+    return SuppliesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      supplyType: supplyType ?? this.supplyType,
+      purchaseDate: purchaseDate ?? this.purchaseDate,
+      expiryDate: expiryDate ?? this.expiryDate,
+      openedAt: openedAt ?? this.openedAt,
+      shelfLifeMonths: shelfLifeMonths ?? this.shelfLifeMonths,
+      barcode: barcode ?? this.barcode,
+      remind: remind ?? this.remind,
+      archived: archived ?? this.archived,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deleted: deleted ?? this.deleted,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (supplyType.present) {
+      map['supply_type'] = Variable<String>(supplyType.value);
+    }
+    if (purchaseDate.present) {
+      map['purchase_date'] = Variable<DateTime>(purchaseDate.value);
+    }
+    if (expiryDate.present) {
+      map['expiry_date'] = Variable<DateTime>(expiryDate.value);
+    }
+    if (openedAt.present) {
+      map['opened_at'] = Variable<DateTime>(openedAt.value);
+    }
+    if (shelfLifeMonths.present) {
+      map['shelf_life_months'] = Variable<int>(shelfLifeMonths.value);
+    }
+    if (barcode.present) {
+      map['barcode'] = Variable<String>(barcode.value);
+    }
+    if (remind.present) {
+      map['remind'] = Variable<bool>(remind.value);
+    }
+    if (archived.present) {
+      map['archived'] = Variable<bool>(archived.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SuppliesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('supplyType: $supplyType, ')
+          ..write('purchaseDate: $purchaseDate, ')
+          ..write('expiryDate: $expiryDate, ')
+          ..write('openedAt: $openedAt, ')
+          ..write('shelfLifeMonths: $shelfLifeMonths, ')
+          ..write('barcode: $barcode, ')
+          ..write('remind: $remind, ')
+          ..write('archived: $archived, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SyncMetaTable extends SyncMeta
     with TableInfo<$SyncMetaTable, SyncMetaData> {
   @override
@@ -4746,6 +5355,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $MaintenanceRecordsTable(this);
   late final $HydrobiontsTable hydrobionts = $HydrobiontsTable(this);
   late final $NotesTable notes = $NotesTable(this);
+  late final $SuppliesTable supplies = $SuppliesTable(this);
   late final $SyncMetaTable syncMeta = $SyncMetaTable(this);
   late final $NotificationRulesTable notificationRules =
       $NotificationRulesTable(this);
@@ -4763,6 +5373,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         maintenanceRecords,
         hydrobionts,
         notes,
+        supplies,
         syncMeta,
         notificationRules
       ];
@@ -8184,6 +8795,283 @@ typedef $$NotesTableProcessedTableManager = ProcessedTableManager<
     (Note, $$NotesTableReferences),
     Note,
     PrefetchHooks Function({bool aquariumId})>;
+typedef $$SuppliesTableCreateCompanionBuilder = SuppliesCompanion Function({
+  required String id,
+  required String name,
+  required String supplyType,
+  required DateTime purchaseDate,
+  required DateTime expiryDate,
+  Value<DateTime?> openedAt,
+  Value<int?> shelfLifeMonths,
+  Value<String> barcode,
+  Value<bool> remind,
+  Value<bool> archived,
+  required DateTime updatedAt,
+  Value<bool> deleted,
+  Value<int> rowid,
+});
+typedef $$SuppliesTableUpdateCompanionBuilder = SuppliesCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<String> supplyType,
+  Value<DateTime> purchaseDate,
+  Value<DateTime> expiryDate,
+  Value<DateTime?> openedAt,
+  Value<int?> shelfLifeMonths,
+  Value<String> barcode,
+  Value<bool> remind,
+  Value<bool> archived,
+  Value<DateTime> updatedAt,
+  Value<bool> deleted,
+  Value<int> rowid,
+});
+
+class $$SuppliesTableFilterComposer
+    extends Composer<_$AppDatabase, $SuppliesTable> {
+  $$SuppliesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get supplyType => $composableBuilder(
+      column: $table.supplyType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get purchaseDate => $composableBuilder(
+      column: $table.purchaseDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get expiryDate => $composableBuilder(
+      column: $table.expiryDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get openedAt => $composableBuilder(
+      column: $table.openedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get shelfLifeMonths => $composableBuilder(
+      column: $table.shelfLifeMonths,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get barcode => $composableBuilder(
+      column: $table.barcode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get remind => $composableBuilder(
+      column: $table.remind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get archived => $composableBuilder(
+      column: $table.archived, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get deleted => $composableBuilder(
+      column: $table.deleted, builder: (column) => ColumnFilters(column));
+}
+
+class $$SuppliesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SuppliesTable> {
+  $$SuppliesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get supplyType => $composableBuilder(
+      column: $table.supplyType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get purchaseDate => $composableBuilder(
+      column: $table.purchaseDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get expiryDate => $composableBuilder(
+      column: $table.expiryDate, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get openedAt => $composableBuilder(
+      column: $table.openedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get shelfLifeMonths => $composableBuilder(
+      column: $table.shelfLifeMonths,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get barcode => $composableBuilder(
+      column: $table.barcode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get remind => $composableBuilder(
+      column: $table.remind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get archived => $composableBuilder(
+      column: $table.archived, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get deleted => $composableBuilder(
+      column: $table.deleted, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SuppliesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SuppliesTable> {
+  $$SuppliesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get supplyType => $composableBuilder(
+      column: $table.supplyType, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get purchaseDate => $composableBuilder(
+      column: $table.purchaseDate, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get expiryDate => $composableBuilder(
+      column: $table.expiryDate, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get openedAt =>
+      $composableBuilder(column: $table.openedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get shelfLifeMonths => $composableBuilder(
+      column: $table.shelfLifeMonths, builder: (column) => column);
+
+  GeneratedColumn<String> get barcode =>
+      $composableBuilder(column: $table.barcode, builder: (column) => column);
+
+  GeneratedColumn<bool> get remind =>
+      $composableBuilder(column: $table.remind, builder: (column) => column);
+
+  GeneratedColumn<bool> get archived =>
+      $composableBuilder(column: $table.archived, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
+}
+
+class $$SuppliesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SuppliesTable,
+    Supply,
+    $$SuppliesTableFilterComposer,
+    $$SuppliesTableOrderingComposer,
+    $$SuppliesTableAnnotationComposer,
+    $$SuppliesTableCreateCompanionBuilder,
+    $$SuppliesTableUpdateCompanionBuilder,
+    (Supply, BaseReferences<_$AppDatabase, $SuppliesTable, Supply>),
+    Supply,
+    PrefetchHooks Function()> {
+  $$SuppliesTableTableManager(_$AppDatabase db, $SuppliesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SuppliesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SuppliesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SuppliesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<String> supplyType = const Value.absent(),
+            Value<DateTime> purchaseDate = const Value.absent(),
+            Value<DateTime> expiryDate = const Value.absent(),
+            Value<DateTime?> openedAt = const Value.absent(),
+            Value<int?> shelfLifeMonths = const Value.absent(),
+            Value<String> barcode = const Value.absent(),
+            Value<bool> remind = const Value.absent(),
+            Value<bool> archived = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<bool> deleted = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SuppliesCompanion(
+            id: id,
+            name: name,
+            supplyType: supplyType,
+            purchaseDate: purchaseDate,
+            expiryDate: expiryDate,
+            openedAt: openedAt,
+            shelfLifeMonths: shelfLifeMonths,
+            barcode: barcode,
+            remind: remind,
+            archived: archived,
+            updatedAt: updatedAt,
+            deleted: deleted,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String name,
+            required String supplyType,
+            required DateTime purchaseDate,
+            required DateTime expiryDate,
+            Value<DateTime?> openedAt = const Value.absent(),
+            Value<int?> shelfLifeMonths = const Value.absent(),
+            Value<String> barcode = const Value.absent(),
+            Value<bool> remind = const Value.absent(),
+            Value<bool> archived = const Value.absent(),
+            required DateTime updatedAt,
+            Value<bool> deleted = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SuppliesCompanion.insert(
+            id: id,
+            name: name,
+            supplyType: supplyType,
+            purchaseDate: purchaseDate,
+            expiryDate: expiryDate,
+            openedAt: openedAt,
+            shelfLifeMonths: shelfLifeMonths,
+            barcode: barcode,
+            remind: remind,
+            archived: archived,
+            updatedAt: updatedAt,
+            deleted: deleted,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$SuppliesTable, Supply>(table),
+                    BaseReferences<_$AppDatabase, $SuppliesTable, Supply>(
+                        db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SuppliesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SuppliesTable,
+    Supply,
+    $$SuppliesTableFilterComposer,
+    $$SuppliesTableOrderingComposer,
+    $$SuppliesTableAnnotationComposer,
+    $$SuppliesTableCreateCompanionBuilder,
+    $$SuppliesTableUpdateCompanionBuilder,
+    (Supply, BaseReferences<_$AppDatabase, $SuppliesTable, Supply>),
+    Supply,
+    PrefetchHooks Function()>;
 typedef $$SyncMetaTableCreateCompanionBuilder = SyncMetaCompanion Function({
   required String key,
   required String value,
@@ -8574,6 +9462,8 @@ class $AppDatabaseManager {
       $$HydrobiontsTableTableManager(_db, _db.hydrobionts);
   $$NotesTableTableManager get notes =>
       $$NotesTableTableManager(_db, _db.notes);
+  $$SuppliesTableTableManager get supplies =>
+      $$SuppliesTableTableManager(_db, _db.supplies);
   $$SyncMetaTableTableManager get syncMeta =>
       $$SyncMetaTableTableManager(_db, _db.syncMeta);
   $$NotificationRulesTableTableManager get notificationRules =>

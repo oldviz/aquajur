@@ -87,16 +87,17 @@ void main() {
     addTearDown(db.close);
     final aqId = await makeAquarium(db);
 
+    // Ключи — как в реальном экспорте (SELECT *): snake_case.
     Map<String, dynamic> row(String id, String action, {String? reason}) => {
           'id': id,
-          'aquariumId': aqId,
+          'aquarium_id': aqId,
           'species': 'Гуппи',
           'quantity': 3,
           'action': action,
           if (reason != null) 'reason': reason,
-          'hydrobiontType': 'Рыбы',
-          'actionDate': DateTime(2026, 12, 18).toIso8601String(),
-          'updatedAt': DateTime(2026, 12, 18, 12).toIso8601String(),
+          'hydrobiont_type': 'Рыбы',
+          'action_date': DateTime(2026, 12, 18).toIso8601String(),
+          'updated_at': DateTime(2026, 12, 18, 12).toIso8601String(),
           'deleted': false,
         };
 

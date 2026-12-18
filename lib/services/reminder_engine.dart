@@ -71,6 +71,67 @@ DateTime nextReminderOccurrence(
   return target;
 }
 
+/// Прибавляет календарные месяцы с прижатием дня к концу месяца
+/// (31 января + 1 мес = 28/29 февраля).
+DateTime addMonths(DateTime date, int months) {
+  final total = date.month - 1 + months;
+  final year = date.year + total ~/ 12;
+  final month = total % 12 + 1;
+  final lastDay = DateTime(year, month + 1, 0).day;
+  return DateTime(year, month, date.day > lastDay ? lastDay : date.day);
+}
+
+/// Эффективный срок годности запаса: минимум из напечатанного срока
+/// и «дата вскрытия + срок после вскрытия». Если вскрытие не указано
+/// (или не указан срок после него) — напечатанный срок.
+DateTime effectiveExpiry(
+  DateTime printed,
+  DateTime? openedAt,
+  int? shelfLifeMonths,
+) {
+  if (openedAt == null || shelfLifeMonths == null || shelfLifeMonths <= 0) {
+    return printed;
+  }
+  final afterOpening = addMonths(openedAt, shelfLifeMonths);
+  return afterOpening.isBefore(printed) ? afterOpening : printed;
+}
+
+/// Смещения напоминаний об истечении срока: за месяц, за неделю,
+/// в день истечения.
+const List<int> kSupplyReminderOffsets = [30, 7, 0];
+
+/// Якоря напоминаний запаса (даты, без времени суток).
+List<DateTime> supplyAnchors(DateTime expiry) => [
+      for (final offset in kSupplyReminderOffsets)
+        DateTime(expiry.year, expiry.month, expiry.day)
+            .subtract(Duration(days: offset)),
+    ];
+
+/// Напоминание об истечении срока запаса.
+class SupplyDue {
+  final String supplyId;
+  final String name;
+  final String type;
+
+  /// Эффективный срок годности.
+  final DateTime expiry;
+
+  /// День срабатывания (срок − смещение).
+  final DateTime anchor;
+
+  /// 30/7 — одноразовое предупреждение, 0 — ежедневное после истечения.
+  final int offsetDays;
+
+  const SupplyDue({
+    required this.supplyId,
+    required this.name,
+    required this.type,
+    required this.expiry,
+    required this.anchor,
+    required this.offsetDays,
+  });
+}
+
 /// Результат расчёта напоминания для аквариума.
 class ReminderDue {
   final String aquariumId;
