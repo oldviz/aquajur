@@ -68,8 +68,10 @@ void main() {
         aqId, null, 'Гуппи', 5, 'added', 'Рыбы', DateTime(2026, 12, 1));
     await db1.saveHydrobiont(
         aqId, null, 'Гуппи', 2, 'removed', 'Рыбы', DateTime(2026, 12, 2));
-    // Имитируем старую схему: колонки reason нет, версия 17.
+    // Имитируем старую схему: колонки reason нет, таблицы запасов нет,
+    // версия 17.
     await db1.customStatement('ALTER TABLE hydrobionts DROP COLUMN reason');
+    await db1.customStatement('DROP TABLE supplies');
     await db1.customStatement('PRAGMA user_version = 17');
     await db1.close();
 

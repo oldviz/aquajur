@@ -24,6 +24,8 @@ extension SuppliesRepo on AppDatabase {
     required DateTime expiryDate,
     DateTime? openedAt,
     int? shelfLifeMonths,
+    double? packageSize,
+    String packageUnit = 'g',
     String barcode = '',
     bool remind = true,
   }) async {
@@ -36,6 +38,8 @@ extension SuppliesRepo on AppDatabase {
         expiryDate: expiryDate,
         openedAt: Value(openedAt),
         shelfLifeMonths: Value(shelfLifeMonths),
+        packageSize: Value(packageSize),
+        packageUnit: Value(packageUnit),
         barcode: Value(barcode.trim()),
         remind: Value(remind),
         updatedAt: DateTime.now(),

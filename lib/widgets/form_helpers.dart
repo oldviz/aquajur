@@ -136,6 +136,7 @@ class LabeledTextField extends StatelessWidget {
   final int? minLines;
   final bool capitalize;
   final List<TextInputFormatter>? inputFormatters;
+  final Widget? suffixIcon;
 
   const LabeledTextField({
     super.key,
@@ -148,6 +149,7 @@ class LabeledTextField extends StatelessWidget {
     this.minLines,
     this.capitalize = true,
     this.inputFormatters,
+    this.suffixIcon,
   });
 
   @override
@@ -175,6 +177,7 @@ class LabeledTextField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         helperText: helperText,
+        suffixIcon: suffixIcon,
         border: const OutlineInputBorder(),
       ),
     );

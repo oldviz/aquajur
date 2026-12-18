@@ -4106,6 +4106,20 @@ class $SuppliesTable extends Supplies with TableInfo<$SuppliesTable, Supply> {
   late final GeneratedColumn<int> shelfLifeMonths = GeneratedColumn<int>(
       'shelf_life_months', aliasedName, true,
       type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _packageSizeMeta =
+      const VerificationMeta('packageSize');
+  @override
+  late final GeneratedColumn<double> packageSize = GeneratedColumn<double>(
+      'package_size', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _packageUnitMeta =
+      const VerificationMeta('packageUnit');
+  @override
+  late final GeneratedColumn<String> packageUnit = GeneratedColumn<String>(
+      'package_unit', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('g'));
   static const VerificationMeta _barcodeMeta =
       const VerificationMeta('barcode');
   @override
@@ -4158,6 +4172,8 @@ class $SuppliesTable extends Supplies with TableInfo<$SuppliesTable, Supply> {
         expiryDate,
         openedAt,
         shelfLifeMonths,
+        packageSize,
+        packageUnit,
         barcode,
         remind,
         archived,
@@ -4219,6 +4235,18 @@ class $SuppliesTable extends Supplies with TableInfo<$SuppliesTable, Supply> {
           shelfLifeMonths.isAcceptableOrUnknown(
               data['shelf_life_months']!, _shelfLifeMonthsMeta));
     }
+    if (data.containsKey('package_size')) {
+      context.handle(
+          _packageSizeMeta,
+          packageSize.isAcceptableOrUnknown(
+              data['package_size']!, _packageSizeMeta));
+    }
+    if (data.containsKey('package_unit')) {
+      context.handle(
+          _packageUnitMeta,
+          packageUnit.isAcceptableOrUnknown(
+              data['package_unit']!, _packageUnitMeta));
+    }
     if (data.containsKey('barcode')) {
       context.handle(_barcodeMeta,
           barcode.isAcceptableOrUnknown(data['barcode']!, _barcodeMeta));
@@ -4264,6 +4292,10 @@ class $SuppliesTable extends Supplies with TableInfo<$SuppliesTable, Supply> {
           .read(DriftSqlType.dateTime, data['${effectivePrefix}opened_at']),
       shelfLifeMonths: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}shelf_life_months']),
+      packageSize: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}package_size']),
+      packageUnit: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}package_unit'])!,
       barcode: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}barcode'])!,
       remind: attachedDatabase.typeMapping
@@ -4291,6 +4323,8 @@ class Supply extends DataClass implements Insertable<Supply> {
   final DateTime expiryDate;
   final DateTime? openedAt;
   final int? shelfLifeMonths;
+  final double? packageSize;
+  final String packageUnit;
   final String barcode;
   final bool remind;
   final bool archived;
@@ -4304,6 +4338,8 @@ class Supply extends DataClass implements Insertable<Supply> {
       required this.expiryDate,
       this.openedAt,
       this.shelfLifeMonths,
+      this.packageSize,
+      required this.packageUnit,
       required this.barcode,
       required this.remind,
       required this.archived,
@@ -4323,6 +4359,10 @@ class Supply extends DataClass implements Insertable<Supply> {
     if (!nullToAbsent || shelfLifeMonths != null) {
       map['shelf_life_months'] = Variable<int>(shelfLifeMonths);
     }
+    if (!nullToAbsent || packageSize != null) {
+      map['package_size'] = Variable<double>(packageSize);
+    }
+    map['package_unit'] = Variable<String>(packageUnit);
     map['barcode'] = Variable<String>(barcode);
     map['remind'] = Variable<bool>(remind);
     map['archived'] = Variable<bool>(archived);
@@ -4344,6 +4384,10 @@ class Supply extends DataClass implements Insertable<Supply> {
       shelfLifeMonths: shelfLifeMonths == null && nullToAbsent
           ? const Value.absent()
           : Value(shelfLifeMonths),
+      packageSize: packageSize == null && nullToAbsent
+          ? const Value.absent()
+          : Value(packageSize),
+      packageUnit: Value(packageUnit),
       barcode: Value(barcode),
       remind: Value(remind),
       archived: Value(archived),
@@ -4363,6 +4407,8 @@ class Supply extends DataClass implements Insertable<Supply> {
       expiryDate: serializer.fromJson<DateTime>(json['expiryDate']),
       openedAt: serializer.fromJson<DateTime?>(json['openedAt']),
       shelfLifeMonths: serializer.fromJson<int?>(json['shelfLifeMonths']),
+      packageSize: serializer.fromJson<double?>(json['packageSize']),
+      packageUnit: serializer.fromJson<String>(json['packageUnit']),
       barcode: serializer.fromJson<String>(json['barcode']),
       remind: serializer.fromJson<bool>(json['remind']),
       archived: serializer.fromJson<bool>(json['archived']),
@@ -4381,6 +4427,8 @@ class Supply extends DataClass implements Insertable<Supply> {
       'expiryDate': serializer.toJson<DateTime>(expiryDate),
       'openedAt': serializer.toJson<DateTime?>(openedAt),
       'shelfLifeMonths': serializer.toJson<int?>(shelfLifeMonths),
+      'packageSize': serializer.toJson<double?>(packageSize),
+      'packageUnit': serializer.toJson<String>(packageUnit),
       'barcode': serializer.toJson<String>(barcode),
       'remind': serializer.toJson<bool>(remind),
       'archived': serializer.toJson<bool>(archived),
@@ -4397,6 +4445,8 @@ class Supply extends DataClass implements Insertable<Supply> {
           DateTime? expiryDate,
           Value<DateTime?> openedAt = const Value.absent(),
           Value<int?> shelfLifeMonths = const Value.absent(),
+          Value<double?> packageSize = const Value.absent(),
+          String? packageUnit,
           String? barcode,
           bool? remind,
           bool? archived,
@@ -4412,6 +4462,8 @@ class Supply extends DataClass implements Insertable<Supply> {
         shelfLifeMonths: shelfLifeMonths.present
             ? shelfLifeMonths.value
             : this.shelfLifeMonths,
+        packageSize: packageSize.present ? packageSize.value : this.packageSize,
+        packageUnit: packageUnit ?? this.packageUnit,
         barcode: barcode ?? this.barcode,
         remind: remind ?? this.remind,
         archived: archived ?? this.archived,
@@ -4433,6 +4485,10 @@ class Supply extends DataClass implements Insertable<Supply> {
       shelfLifeMonths: data.shelfLifeMonths.present
           ? data.shelfLifeMonths.value
           : this.shelfLifeMonths,
+      packageSize:
+          data.packageSize.present ? data.packageSize.value : this.packageSize,
+      packageUnit:
+          data.packageUnit.present ? data.packageUnit.value : this.packageUnit,
       barcode: data.barcode.present ? data.barcode.value : this.barcode,
       remind: data.remind.present ? data.remind.value : this.remind,
       archived: data.archived.present ? data.archived.value : this.archived,
@@ -4451,6 +4507,8 @@ class Supply extends DataClass implements Insertable<Supply> {
           ..write('expiryDate: $expiryDate, ')
           ..write('openedAt: $openedAt, ')
           ..write('shelfLifeMonths: $shelfLifeMonths, ')
+          ..write('packageSize: $packageSize, ')
+          ..write('packageUnit: $packageUnit, ')
           ..write('barcode: $barcode, ')
           ..write('remind: $remind, ')
           ..write('archived: $archived, ')
@@ -4469,6 +4527,8 @@ class Supply extends DataClass implements Insertable<Supply> {
       expiryDate,
       openedAt,
       shelfLifeMonths,
+      packageSize,
+      packageUnit,
       barcode,
       remind,
       archived,
@@ -4485,6 +4545,8 @@ class Supply extends DataClass implements Insertable<Supply> {
           other.expiryDate == this.expiryDate &&
           other.openedAt == this.openedAt &&
           other.shelfLifeMonths == this.shelfLifeMonths &&
+          other.packageSize == this.packageSize &&
+          other.packageUnit == this.packageUnit &&
           other.barcode == this.barcode &&
           other.remind == this.remind &&
           other.archived == this.archived &&
@@ -4500,6 +4562,8 @@ class SuppliesCompanion extends UpdateCompanion<Supply> {
   final Value<DateTime> expiryDate;
   final Value<DateTime?> openedAt;
   final Value<int?> shelfLifeMonths;
+  final Value<double?> packageSize;
+  final Value<String> packageUnit;
   final Value<String> barcode;
   final Value<bool> remind;
   final Value<bool> archived;
@@ -4514,6 +4578,8 @@ class SuppliesCompanion extends UpdateCompanion<Supply> {
     this.expiryDate = const Value.absent(),
     this.openedAt = const Value.absent(),
     this.shelfLifeMonths = const Value.absent(),
+    this.packageSize = const Value.absent(),
+    this.packageUnit = const Value.absent(),
     this.barcode = const Value.absent(),
     this.remind = const Value.absent(),
     this.archived = const Value.absent(),
@@ -4529,6 +4595,8 @@ class SuppliesCompanion extends UpdateCompanion<Supply> {
     required DateTime expiryDate,
     this.openedAt = const Value.absent(),
     this.shelfLifeMonths = const Value.absent(),
+    this.packageSize = const Value.absent(),
+    this.packageUnit = const Value.absent(),
     this.barcode = const Value.absent(),
     this.remind = const Value.absent(),
     this.archived = const Value.absent(),
@@ -4549,6 +4617,8 @@ class SuppliesCompanion extends UpdateCompanion<Supply> {
     Expression<DateTime>? expiryDate,
     Expression<DateTime>? openedAt,
     Expression<int>? shelfLifeMonths,
+    Expression<double>? packageSize,
+    Expression<String>? packageUnit,
     Expression<String>? barcode,
     Expression<bool>? remind,
     Expression<bool>? archived,
@@ -4564,6 +4634,8 @@ class SuppliesCompanion extends UpdateCompanion<Supply> {
       if (expiryDate != null) 'expiry_date': expiryDate,
       if (openedAt != null) 'opened_at': openedAt,
       if (shelfLifeMonths != null) 'shelf_life_months': shelfLifeMonths,
+      if (packageSize != null) 'package_size': packageSize,
+      if (packageUnit != null) 'package_unit': packageUnit,
       if (barcode != null) 'barcode': barcode,
       if (remind != null) 'remind': remind,
       if (archived != null) 'archived': archived,
@@ -4581,6 +4653,8 @@ class SuppliesCompanion extends UpdateCompanion<Supply> {
       Value<DateTime>? expiryDate,
       Value<DateTime?>? openedAt,
       Value<int?>? shelfLifeMonths,
+      Value<double?>? packageSize,
+      Value<String>? packageUnit,
       Value<String>? barcode,
       Value<bool>? remind,
       Value<bool>? archived,
@@ -4595,6 +4669,8 @@ class SuppliesCompanion extends UpdateCompanion<Supply> {
       expiryDate: expiryDate ?? this.expiryDate,
       openedAt: openedAt ?? this.openedAt,
       shelfLifeMonths: shelfLifeMonths ?? this.shelfLifeMonths,
+      packageSize: packageSize ?? this.packageSize,
+      packageUnit: packageUnit ?? this.packageUnit,
       barcode: barcode ?? this.barcode,
       remind: remind ?? this.remind,
       archived: archived ?? this.archived,
@@ -4628,6 +4704,12 @@ class SuppliesCompanion extends UpdateCompanion<Supply> {
     if (shelfLifeMonths.present) {
       map['shelf_life_months'] = Variable<int>(shelfLifeMonths.value);
     }
+    if (packageSize.present) {
+      map['package_size'] = Variable<double>(packageSize.value);
+    }
+    if (packageUnit.present) {
+      map['package_unit'] = Variable<String>(packageUnit.value);
+    }
     if (barcode.present) {
       map['barcode'] = Variable<String>(barcode.value);
     }
@@ -4659,6 +4741,8 @@ class SuppliesCompanion extends UpdateCompanion<Supply> {
           ..write('expiryDate: $expiryDate, ')
           ..write('openedAt: $openedAt, ')
           ..write('shelfLifeMonths: $shelfLifeMonths, ')
+          ..write('packageSize: $packageSize, ')
+          ..write('packageUnit: $packageUnit, ')
           ..write('barcode: $barcode, ')
           ..write('remind: $remind, ')
           ..write('archived: $archived, ')
@@ -8803,6 +8887,8 @@ typedef $$SuppliesTableCreateCompanionBuilder = SuppliesCompanion Function({
   required DateTime expiryDate,
   Value<DateTime?> openedAt,
   Value<int?> shelfLifeMonths,
+  Value<double?> packageSize,
+  Value<String> packageUnit,
   Value<String> barcode,
   Value<bool> remind,
   Value<bool> archived,
@@ -8818,6 +8904,8 @@ typedef $$SuppliesTableUpdateCompanionBuilder = SuppliesCompanion Function({
   Value<DateTime> expiryDate,
   Value<DateTime?> openedAt,
   Value<int?> shelfLifeMonths,
+  Value<double?> packageSize,
+  Value<String> packageUnit,
   Value<String> barcode,
   Value<bool> remind,
   Value<bool> archived,
@@ -8856,6 +8944,12 @@ class $$SuppliesTableFilterComposer
   ColumnFilters<int> get shelfLifeMonths => $composableBuilder(
       column: $table.shelfLifeMonths,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get packageSize => $composableBuilder(
+      column: $table.packageSize, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get packageUnit => $composableBuilder(
+      column: $table.packageUnit, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get barcode => $composableBuilder(
       column: $table.barcode, builder: (column) => ColumnFilters(column));
@@ -8905,6 +8999,12 @@ class $$SuppliesTableOrderingComposer
       column: $table.shelfLifeMonths,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<double> get packageSize => $composableBuilder(
+      column: $table.packageSize, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get packageUnit => $composableBuilder(
+      column: $table.packageUnit, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get barcode => $composableBuilder(
       column: $table.barcode, builder: (column) => ColumnOrderings(column));
 
@@ -8950,6 +9050,12 @@ class $$SuppliesTableAnnotationComposer
 
   GeneratedColumn<int> get shelfLifeMonths => $composableBuilder(
       column: $table.shelfLifeMonths, builder: (column) => column);
+
+  GeneratedColumn<double> get packageSize => $composableBuilder(
+      column: $table.packageSize, builder: (column) => column);
+
+  GeneratedColumn<String> get packageUnit => $composableBuilder(
+      column: $table.packageUnit, builder: (column) => column);
 
   GeneratedColumn<String> get barcode =>
       $composableBuilder(column: $table.barcode, builder: (column) => column);
@@ -8997,6 +9103,8 @@ class $$SuppliesTableTableManager extends RootTableManager<
             Value<DateTime> expiryDate = const Value.absent(),
             Value<DateTime?> openedAt = const Value.absent(),
             Value<int?> shelfLifeMonths = const Value.absent(),
+            Value<double?> packageSize = const Value.absent(),
+            Value<String> packageUnit = const Value.absent(),
             Value<String> barcode = const Value.absent(),
             Value<bool> remind = const Value.absent(),
             Value<bool> archived = const Value.absent(),
@@ -9012,6 +9120,8 @@ class $$SuppliesTableTableManager extends RootTableManager<
             expiryDate: expiryDate,
             openedAt: openedAt,
             shelfLifeMonths: shelfLifeMonths,
+            packageSize: packageSize,
+            packageUnit: packageUnit,
             barcode: barcode,
             remind: remind,
             archived: archived,
@@ -9027,6 +9137,8 @@ class $$SuppliesTableTableManager extends RootTableManager<
             required DateTime expiryDate,
             Value<DateTime?> openedAt = const Value.absent(),
             Value<int?> shelfLifeMonths = const Value.absent(),
+            Value<double?> packageSize = const Value.absent(),
+            Value<String> packageUnit = const Value.absent(),
             Value<String> barcode = const Value.absent(),
             Value<bool> remind = const Value.absent(),
             Value<bool> archived = const Value.absent(),
@@ -9042,6 +9154,8 @@ class $$SuppliesTableTableManager extends RootTableManager<
             expiryDate: expiryDate,
             openedAt: openedAt,
             shelfLifeMonths: shelfLifeMonths,
+            packageSize: packageSize,
+            packageUnit: packageUnit,
             barcode: barcode,
             remind: remind,
             archived: archived,

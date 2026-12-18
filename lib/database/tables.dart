@@ -148,6 +148,9 @@ class Supplies extends Table {
   DateTimeColumn get expiryDate => dateTime()(); // напечатанный срок
   DateTimeColumn get openedAt => dateTime().nullable()();
   IntColumn get shelfLifeMonths => integer().nullable()();
+  // Ёмкость упаковки: сколько-то граммов или миллилитров.
+  RealColumn get packageSize => real().nullable()();
+  TextColumn get packageUnit => text().withDefault(const Constant('g'))();
   TextColumn get barcode => text().withDefault(const Constant(''))();
   BoolColumn get remind => boolean().withDefault(const Constant(true))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();

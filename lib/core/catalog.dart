@@ -80,6 +80,22 @@ abstract final class Catalog {
     }
   }
 
+  /// Цвет типа запасов для фильтров и индикаторов.
+  static Color supplyTypeColor(String type) {
+    switch (type) {
+      case 'Корма':
+        return Colors.orange;
+      case 'Тесты':
+        return Colors.blue;
+      case 'Лекарства':
+        return Colors.red;
+      case 'Удобрения':
+        return Colors.green;
+      default:
+        return Colors.purple;
+    }
+  }
+
   static const waterChangeType = 'Подмена';
 
   static bool isWaterChange(String type) => type == waterChangeType;

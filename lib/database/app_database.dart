@@ -53,8 +53,9 @@ class AppDatabase extends _$AppDatabase {
   /// 18 — причина движения обитателей (Hydrobionts.reason);
   ///      старым записям присваивается обобщённая по направлению.
   /// 19 — запасы (Supplies): корма/тесты/лекарства со сроками годности.
+  /// 20 — ёмкость упаковки запасов (packageSize/packageUnit).
   @override
-  int get schemaVersion => 19;
+  int get schemaVersion => 20;
 
   /// Имя единого теста pH. Должно совпадать с Catalog.
   static const String phTypeName = 'pH: Кислотность';
@@ -194,6 +195,20 @@ class AppDatabase extends _$AppDatabase {
 
           if (from < 19) {
             await m.create(supplies);
+          }
+
+          if (from < 20) {
+            // При переходе 17→20 таблица создаётся выше уже с новой
+            // схемой — колонки добавляем только если их ещё нет.
+            final cols =
+                await customSelect("PRAGMA table_info('supplies')").get();
+            final names = cols.map((r) => r.data['name']).toSet();
+            if (!names.contains('package_size')) {
+              await m.addColumn(supplies, supplies.packageSize);
+            }
+            if (!names.contains('package_unit')) {
+              await m.addColumn(supplies, supplies.packageUnit);
+            }
           }
         },
       );

@@ -393,6 +393,11 @@ extension DbSync on AppDatabase {
       shelfLifeMonths: Value(row[supplies.shelfLifeMonths.name] == null
           ? null
           : _asInt(row[supplies.shelfLifeMonths.name])),
+      packageSize: Value(row[supplies.packageSize.name] == null
+          ? null
+          : _asDouble(row[supplies.packageSize.name])),
+      packageUnit: Value(
+          _asStringOrNull(row[supplies.packageUnit.name]) ?? 'g'),
       barcode: Value(_asStringOrNull(row[supplies.barcode.name]) ?? ''),
       remind: Value(row[supplies.remind.name] == null
           ? true

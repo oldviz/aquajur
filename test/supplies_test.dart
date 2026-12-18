@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -141,6 +143,8 @@ void main() {
             'expiry_date': DateTime(2027, 6, 1).toIso8601String(),
             'opened_at': DateTime(2026, 12, 10).toIso8601String(),
             'shelf_life_months': 6,
+            'package_size': 250,
+            'package_unit': 'ml',
             'barcode': '123',
             'remind': false,
             'archived': true,
@@ -155,10 +159,14 @@ void main() {
           .get();
       expect(rows[0].openedAt, isNull);
       expect(rows[0].shelfLifeMonths, isNull);
+      expect(rows[0].packageSize, isNull);
+      expect(rows[0].packageUnit, 'g');
       expect(rows[0].remind, isTrue);
       expect(rows[0].archived, isFalse);
       expect(rows[1].openedAt, DateTime(2026, 12, 10));
       expect(rows[1].shelfLifeMonths, 6);
+      expect(rows[1].packageSize, 250);
+      expect(rows[1].packageUnit, 'ml');
       expect(rows[1].remind, isFalse);
       expect(rows[1].archived, isTrue);
 
@@ -259,6 +267,45 @@ void main() {
     });
   });
 
+  test('миграция 18→20: колонки ёмкости добавляются к существующей таблице',
+      () async {
+    final dir = Directory.systemTemp.createTempSync('aq_supply_migration');
+    final file = File('${dir.path}/db.sqlite');
+    addTearDown(() => dir.deleteSync(recursive: true));
+
+    final db1 = AppDatabase(NativeDatabase(file));
+    await db1.saveSupply(
+      name: 'Tetra: Хлопья',
+      supplyType: 'Корма',
+      purchaseDate: DateTime(2026, 12, 1),
+      expiryDate: DateTime(2027, 6, 1),
+    );
+    // Имитируем схему 18: колонок ёмкости нет.
+    await db1.customStatement('ALTER TABLE supplies DROP COLUMN package_size');
+    await db1.customStatement('ALTER TABLE supplies DROP COLUMN package_unit');
+    await db1.customStatement('PRAGMA user_version = 18');
+    await db1.close();
+
+    final db2 = AppDatabase(NativeDatabase(file));
+    addTearDown(db2.close);
+    final row = (await db2.select(db2.supplies).get()).single;
+    expect(row.packageSize, isNull);
+    expect(row.packageUnit, 'g');
+
+    await db2.saveSupply(
+      id: row.id,
+      name: row.name,
+      supplyType: row.supplyType,
+      purchaseDate: row.purchaseDate,
+      expiryDate: row.expiryDate,
+      packageSize: 100,
+      packageUnit: 'ml',
+    );
+    final updated = (await db2.select(db2.supplies).get()).single;
+    expect(updated.packageSize, 100);
+    expect(updated.packageUnit, 'ml');
+  });
+
   group('экран «База знаний»', () {
     late AppDatabase db;
     late EncyclopediaService encyclopedia;
@@ -324,13 +371,25 @@ void main() {
         find.widgetWithText(TextField, 'Бренд: Название'),
         'Tetra: Хлопья',
       );
+      // Ёмкость упаковки: 100 мл.
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Ёмкость упаковки'),
+        '100',
+      );
+      await tester.tap(find.text('мл'));
+      await tester.pumpAndSettle();
+
+      // Кнопка сканера штрихкода на месте.
+      expect(find.byTooltip('Сканировать штрихкод'), findsOneWidget);
+
       await tester.tap(find.byTooltip('Сохранить'));
       await tester.pumpAndSettle();
 
-      // Запись в списке: бренд бейджем, название отдельно.
+      // Запись в списке: бренд бейджем, название отдельно, ёмкость.
       expect(find.text('Tetra'), findsOneWidget);
       expect(find.text('Хлопья'), findsOneWidget);
       expect(find.textContaining('Годен до'), findsOneWidget);
+      expect(find.textContaining('100 мл'), findsOneWidget);
 
       // В архив — запись исчезает из активного списка.
       await tester.tap(find.byTooltip('Действия'));
@@ -339,8 +398,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Запасов пока нет'), findsOneWidget);
 
-      // Переключатель «Архив» показывает архивные записи.
-      await tester.tap(find.text('Архив'));
+      // Кнопка «Архив» показывает архивные записи.
+      await tester.tap(find.byTooltip('Архив'));
       await tester.pumpAndSettle();
       expect(find.text('Хлопья'), findsOneWidget);
 

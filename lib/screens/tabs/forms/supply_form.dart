@@ -3,11 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/catalog.dart';
+import '../../../core/util.dart';
 import '../../../database/app_database.dart';
 import '../../../services/reminder_engine.dart';
 import '../../../widgets/form_helpers.dart';
 import '../../../widgets/type_picker.dart';
 import '../../../widgets/wizard_form_sheet.dart';
+import '../../barcode_scan_screen.dart';
 
 /// Форма запаса (корм, тест, лекарство…): одна запись = одна упаковка.
 class SupplyForm extends StatefulWidget {
@@ -41,6 +43,11 @@ class _SupplyFormState extends State<SupplyForm> {
   late final TextEditingController _months = TextEditingController(
     text: widget.existing?.shelfLifeMonths?.toString() ?? '',
   );
+  late final TextEditingController _packageSize = TextEditingController(
+    text: widget.existing?.packageSize == null
+        ? ''
+        : fmtNum(widget.existing!.packageSize!),
+  );
 
   final FocusNode _nameFocus = FocusNode();
 
@@ -49,6 +56,7 @@ class _SupplyFormState extends State<SupplyForm> {
   late bool _opened;
   late DateTime _openedAt;
   late bool _remind;
+  late String _packageUnit;
 
   Supply? _barcodeMatch;
 
@@ -63,6 +71,7 @@ class _SupplyFormState extends State<SupplyForm> {
     _opened = e?.openedAt != null;
     _openedAt = e?.openedAt ?? now;
     _remind = e?.remind ?? true;
+    _packageUnit = e?.packageUnit ?? 'g';
 
     _step = _type.isEmpty ? _SupplyStep.type : _SupplyStep.details;
     if (_step == _SupplyStep.details) {
@@ -81,8 +90,20 @@ class _SupplyFormState extends State<SupplyForm> {
     _name.dispose();
     _barcode.dispose();
     _months.dispose();
+    _packageSize.dispose();
     _nameFocus.dispose();
     super.dispose();
+  }
+
+  /// Сканер камеры: распознанный код подставляется в поле
+  /// (срабатывает и подсказка по совпадению с прошлой покупкой).
+  Future<void> _scanBarcode() async {
+    final code = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const BarcodeScanScreen()),
+    );
+    if (!mounted || code == null || code.isEmpty) return;
+    _barcode.text = code;
   }
 
   void _enterDetails() {
@@ -147,6 +168,8 @@ class _SupplyFormState extends State<SupplyForm> {
       expiryDate: _expiry,
       openedAt: _opened ? _openedAt : null,
       shelfLifeMonths: _opened ? months : null,
+      packageSize: parseDouble(_packageSize.text),
+      packageUnit: _packageUnit,
       barcode: _barcode.text.trim(),
       remind: _remind,
     );
@@ -221,17 +244,42 @@ class _SupplyFormState extends State<SupplyForm> {
             label: 'Бренд: Название',
             helperText: 'Например: Tetra: Хлопья для золотых рыбок',
           ),
-          // Даты + сохранение (контракт: сохранение в строке с датой).
+          // Ёмкость упаковки: число + единица (г/мл).
           Row(
             children: [
               Expanded(
-                child: FormDateTimeField(
-                  label: 'Покупка',
-                  value: _purchase,
-                  onChanged: (d) => setState(() => _purchase = d),
+                child: NumberFormField(
+                  controller: _packageSize,
+                  label: 'Ёмкость упаковки',
+                  decimal: true,
                 ),
               ),
               const SizedBox(width: 8),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'g', label: Text('г')),
+                  ButtonSegment(value: 'ml', label: Text('мл')),
+                ],
+                selected: {_packageUnit},
+                onSelectionChanged: (s) =>
+                    setState(() => _packageUnit = s.first),
+                style: SegmentedButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  textStyle: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+          // Даты — по отдельной строке: вдвоём не помещаются.
+          // Сохранение — в строке с датой срока (контракт форм).
+          FormDateTimeField(
+            label: 'Покупка',
+            value: _purchase,
+            onChanged: (d) => setState(() => _purchase = d),
+          ),
+          Row(
+            children: [
               Expanded(
                 child: FormDateTimeField(
                   label: 'Годен до',
@@ -295,6 +343,14 @@ class _SupplyFormState extends State<SupplyForm> {
             capitalize: false,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             helperText: 'При совпадении с прошлой покупкой подскажем название',
+            suffixIcon: IconButton(
+              onPressed: _scanBarcode,
+              tooltip: 'Сканировать штрихкод',
+              icon: Icon(
+                Icons.qr_code_scanner,
+                color: colorScheme.primary,
+              ),
+            ),
           ),
           if (_barcodeMatch != null)
             Align(
