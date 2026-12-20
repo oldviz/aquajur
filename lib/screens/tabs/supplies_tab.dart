@@ -252,7 +252,7 @@ class _SuppliesTabState extends State<SuppliesTab> {
             onTap: () => _openForm(existing: s),
             leading: Icon(
               Catalog.supplyIcon(s.supplyType),
-              color: color,
+              color: Catalog.supplyTypeColor(s.supplyType),
               size: 28,
             ),
             title: Row(

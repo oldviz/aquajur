@@ -263,12 +263,14 @@ class FormDateTimeField extends StatelessWidget {
   final String label;
   final DateTime value;
   final ValueChanged<DateTime> onChanged;
+  final bool showIcon;
 
   const FormDateTimeField({
     super.key,
     required this.label,
     required this.value,
     required this.onChanged,
+    this.showIcon = true,
   });
 
   @override
@@ -277,6 +279,7 @@ class FormDateTimeField extends StatelessWidget {
       label: label,
       value: value,
       onChanged: onChanged,
+      showIcon: showIcon,
     );
   }
 }

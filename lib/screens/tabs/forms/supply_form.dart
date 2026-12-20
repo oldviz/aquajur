@@ -216,7 +216,7 @@ class _SupplyFormState extends State<SupplyForm> {
     return SingleChildScrollView(
       child: FormBody(
         children: [
-          // Тип + карандаш (контракт раскладки форм).
+          // Тип + карандаш, компактная строка.
           Row(
             children: [
               Expanded(
@@ -225,7 +225,7 @@ class _SupplyFormState extends State<SupplyForm> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: colorScheme.onSurface,
                   ),
@@ -234,6 +234,7 @@ class _SupplyFormState extends State<SupplyForm> {
               IconButton(
                 onPressed: _goToTypeStep,
                 tooltip: 'Изменить тип',
+                visualDensity: VisualDensity.compact,
                 icon: Icon(Icons.edit, color: colorScheme.primary),
               ),
             ],
@@ -252,6 +253,7 @@ class _SupplyFormState extends State<SupplyForm> {
                   controller: _packageSize,
                   label: 'Ёмкость упаковки',
                   decimal: true,
+                  labelFontSize: 11,
                 ),
               ),
               const SizedBox(width: 8),
@@ -274,35 +276,26 @@ class _SupplyFormState extends State<SupplyForm> {
               ),
             ],
           ),
-          // Даты — по отдельной строке: вдвоём не помещаются.
-          // Сохранение — в строке с датой срока (контракт форм).
-          // У поля покупки справа резерв 48 px под кнопку, которой
-          // у этой строки нет — оба поля одной ширины.
+          // Даты — в одной строке, без иконок календаря:
+          // так обе помещаются целиком.
           Row(
             children: [
               Expanded(
                 child: FormDateTimeField(
                   label: 'Покупка',
                   value: _purchase,
+                  showIcon: false,
                   onChanged: (d) => setState(() => _purchase = d),
                 ),
               ),
-              const SizedBox(width: 48),
-            ],
-          ),
-          Row(
-            children: [
+              const SizedBox(width: 8),
               Expanded(
                 child: FormDateTimeField(
                   label: 'Годен до',
                   value: _expiry,
+                  showIcon: false,
                   onChanged: (d) => setState(() => _expiry = d),
                 ),
-              ),
-              IconButton(
-                onPressed: _save,
-                tooltip: 'Сохранить',
-                icon: Icon(Icons.save, color: colorScheme.primary),
               ),
             ],
           ),
@@ -348,21 +341,34 @@ class _SupplyFormState extends State<SupplyForm> {
                 ),
               ),
           ],
-          LabeledTextField(
-            controller: _barcode,
-            label: 'Штрихкод (необязательно)',
-            keyboardType: TextInputType.number,
-            capitalize: false,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            helperText: 'При совпадении с прошлой покупкой подскажем название',
-            suffixIcon: IconButton(
-              onPressed: _scanBarcode,
-              tooltip: 'Сканировать штрихкод',
-              icon: Icon(
-                Icons.qr_code_scanner,
-                color: colorScheme.primary,
+          // ШК — под датами; сохранение — в этой же строке.
+          Row(
+            children: [
+              Expanded(
+                child: LabeledTextField(
+                  controller: _barcode,
+                  label: 'Штрихкод (необязательно)',
+                  keyboardType: TextInputType.number,
+                  capitalize: false,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  helperText:
+                      'При совпадении с прошлой покупкой подскажем название',
+                  suffixIcon: IconButton(
+                    onPressed: _scanBarcode,
+                    tooltip: 'Сканировать штрихкод',
+                    icon: Icon(
+                      Icons.qr_code_scanner,
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                ),
               ),
-            ),
+              IconButton(
+                onPressed: _save,
+                tooltip: 'Сохранить',
+                icon: Icon(Icons.save, color: colorScheme.primary),
+              ),
+            ],
           ),
           if (_barcodeMatch != null)
             Align(
@@ -380,8 +386,8 @@ class _SupplyFormState extends State<SupplyForm> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
-            title: const Text('Напоминать об истечении срока'),
-            subtitle: const Text('За месяц, за неделю и в день истечения'),
+            title: const Text('Уведомления о сроках годности'),
+            subtitle: const Text('месяц / неделя / день истечения'),
             value: _remind,
             onChanged: (v) => setState(() => _remind = v),
           ),

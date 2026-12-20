@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:aquarium_journal/core/catalog.dart';
 import 'package:aquarium_journal/database/app_database.dart';
 import 'package:aquarium_journal/screens/knowledge_base_screen.dart';
 import 'package:aquarium_journal/services/encyclopedia_service.dart';
@@ -389,12 +390,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getSize(capacityFinder).width, widthBefore);
 
-      // Поля дат одной ширины (у покупки справа резерв под кнопку).
+      // Поля дат — в одной строке и одной ширины.
       final dates = find.byType(FormDateTimeField);
       expect(
         tester.getSize(dates.at(0)).width,
         moreOrLessEquals(tester.getSize(dates.at(1)).width, epsilon: 1),
       );
+      expect(
+        tester.getTopLeft(dates.at(0)).dy,
+        moreOrLessEquals(tester.getTopLeft(dates.at(1)).dy, epsilon: 1),
+      );
+
+      // Сохранение — в строке со штрихкодом; новый текст тумблера.
+      expect(
+        tester.getCenter(find.byTooltip('Сохранить')).dy,
+        moreOrLessEquals(
+          tester
+              .getCenter(find.widgetWithText(TextField, 'Штрихкод (необязательно)'))
+              .dy,
+          epsilon: 8,
+        ),
+      );
+      expect(find.text('Уведомления о сроках годности'), findsOneWidget);
+      expect(find.text('месяц / неделя / день истечения'), findsOneWidget);
 
       // Кнопка сканера штрихкода на месте.
       expect(find.byTooltip('Сканировать штрихкод'), findsOneWidget);
@@ -407,6 +425,13 @@ void main() {
       expect(find.text('Хлопья'), findsOneWidget);
       expect(find.textContaining('Годен до'), findsOneWidget);
       expect(find.textContaining('100 мл'), findsOneWidget);
+
+      // Иконка в списке — цвета типа (как в фильтрах), не срока.
+      final tileIcon = tester.widget<Icon>(find.descendant(
+        of: find.byType(Card),
+        matching: find.byIcon(Icons.set_meal_outlined),
+      ));
+      expect(tileIcon.color, Catalog.supplyTypeColor('Корма'));
 
       // В архив — запись исчезает из активного списка.
       await tester.tap(find.byTooltip('Действия'));

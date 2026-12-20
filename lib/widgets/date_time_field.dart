@@ -6,11 +6,15 @@ class DateTimeField extends StatelessWidget {
   final DateTime value;
   final ValueChanged<DateTime> onChanged;
 
+  /// Иконка календаря справа; в тесных строках её можно скрыть.
+  final bool showIcon;
+
   const DateTimeField({
     super.key,
     required this.label,
     required this.value,
     required this.onChanged,
+    this.showIcon = true,
   });
 
   Future<void> _pickDate(BuildContext context) async {
@@ -38,7 +42,7 @@ class DateTimeField extends StatelessWidget {
         decoration: InputDecoration(
           labelText: label,
           border: const OutlineInputBorder(),
-          suffixIcon: const Icon(Icons.calendar_today),
+          suffixIcon: showIcon ? const Icon(Icons.calendar_today) : null,
         ),
         child: Text(
           DateFormat('dd.MM.yyyy').format(value),
