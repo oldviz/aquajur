@@ -97,6 +97,9 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
             endTime: light.endTime,
             switchEntityText: light.haSwitchEntityId ?? '',
             slsDevText: light.slsDev ?? '',
+            origStartTime: light.startTime,
+            origEndTime: light.endTime,
+            origSlsDev: light.slsDev ?? '',
           ),
         )
         .toList();
@@ -109,7 +112,7 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
 
   void _addLight() {
     setState(() {
-      _lights.add(_LightEntry());
+      _lights.add(_LightEntry(isNew: true));
     });
   }
 
@@ -251,11 +254,19 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
           for (final entry in _lights) {
             final id = entry.id;
             if (id == null) continue;
+            // Не трогаем cron на шлюзе, если расписание не менялось:
+            // пользователь мог просто зайти посмотреть и сохранить.
+            final dev = _emptyToNull(entry.slsDev) ?? '';
+            final changed = entry.isNew ||
+                entry.startTime != entry.origStartTime ||
+                entry.endTime != entry.origEndTime ||
+                dev != entry.origSlsDev.trim();
+            if (!changed) continue;
             final ok = await SlsService.applyLightSchedule(
               url,
               token,
               id,
-              dev: _emptyToNull(entry.slsDev) ?? '',
+              dev: dev,
               startTime: entry.startTime,
               endTime: entry.endTime,
             );
@@ -569,6 +580,13 @@ class _LightEntry {
   String startTime;
   String endTime;
 
+  /// Снимок значений на момент загрузки — чтобы не перезаписывать
+  /// cron на шлюзе при сохранении без изменений.
+  final String origStartTime;
+  final String origEndTime;
+  final String origSlsDev;
+  final bool isNew;
+
   bool _disposed = false;
 
   _LightEntry({
@@ -579,10 +597,16 @@ class _LightEntry {
     String slsDevText = '',
     this.startTime = '08:00',
     this.endTime = '20:00',
+    String? origStartTime,
+    String? origEndTime,
+    this.origSlsDev = '',
+    this.isNew = false,
   })  : type = TextEditingController(text: typeText),
         power = TextEditingController(text: powerText),
         switchEntity = TextEditingController(text: switchEntityText),
-        slsDev = TextEditingController(text: slsDevText);
+        slsDev = TextEditingController(text: slsDevText),
+        origStartTime = origStartTime ?? startTime,
+        origEndTime = origEndTime ?? endTime;
 
   void dispose() {
     if (_disposed) return;

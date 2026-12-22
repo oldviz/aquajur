@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:aquarium_journal/database/app_database.dart';
 import 'package:aquarium_journal/screens/aquarium_ha_settings_screen.dart';
+import 'package:aquarium_journal/screens/aquarium_lights_screen.dart';
 import 'package:aquarium_journal/services/sls_service.dart';
 import 'package:aquarium_journal/services/sls_temperature_archive.dart';
 
@@ -345,6 +346,86 @@ void main() {
         );
         expect(cleared, isTrue);
         expect(lastEvalCode, 'scripts.removeCron("aq_light_light1")');
+      });
+    });
+  });
+
+  group('экран освещения: сохранение без изменений', () {
+    Future<void> withRealHttp(Future<void> Function() body) async {
+      final previous = io.HttpOverrides.current;
+      io.HttpOverrides.global = null;
+      try {
+        await body();
+      } finally {
+        io.HttpOverrides.global = previous;
+      }
+    }
+
+    testWidgets('cron не перезаписывается, если расписание не менялось',
+        (tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await withRealHttp(() async {
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        final id = await db.createAquarium(
+          name: 'Тест',
+          volume: 100,
+          l: 80,
+          w: 35,
+          h: 45,
+          glassThicknessMm: 6,
+          airGapCm: 2,
+          substrateHeightCm: 3,
+          substrateDisplacementFactor: 0.5,
+        );
+        await db.updateAquariumSmart(
+          id,
+          smartBackend: 'sls',
+          slsBaseUrl: baseUrl,
+          slsToken: 'tok',
+        );
+        final aq = (await db.getAquariumById(id))!;
+        final lightId =
+            await db.upsertLight(id, null, 'Свет', 10, '08:00', '20:00');
+        await db.updateLightSlsDev(lightId, '0xabc');
+
+        // Зашёл посмотреть и сохранил без изменений — шлюз не трогаем.
+        // Экран открываем push'ом: после сохранения он делает pop.
+        await tester.pumpWidget(
+          const MaterialApp(home: Scaffold(body: SizedBox.shrink())),
+        );
+        final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+
+        nav.push(MaterialPageRoute(
+          builder: (_) => AquariumLightsScreen(db: db, aquarium: aq),
+        ));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Сохранить'));
+        await tester.pumpAndSettle();
+        expect(lastEvalCode, isNull);
+
+        // Изменил адрес устройства — расписание применилось.
+        nav.push(MaterialPageRoute(
+          builder: (_) => AquariumLightsScreen(db: db, aquarium: aq),
+        ));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Адрес устройства SLS'),
+          '0xnew',
+        );
+        await tester.pumpAndSettle();
+        // Реальный HTTP к фейковому шлюзу — только в runAsync.
+        await tester.runAsync(() async {
+          await tester.tap(find.byTooltip('Сохранить'));
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        });
+        await tester.pumpAndSettle();
+        expect(lastEvalCode, contains('scripts.addCron'));
+        expect(lastEvalCode, contains('0xnew'));
       });
     });
   });
