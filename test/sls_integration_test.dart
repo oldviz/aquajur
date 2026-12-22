@@ -17,12 +17,14 @@ void main() {
   String? lastEvalCode;
   final files = <String, String>{};
   var devicesMode = 'wrapped';
+  var zigbeeRaw = false;
 
   setUp(() async {
     lastSetStateValue = null;
     lastEvalCode = null;
     files.clear();
     devicesMode = 'wrapped';
+    zigbeeRaw = false;
     server = await io.HttpServer.bind(io.InternetAddress.loopbackIPv4, 0);
     baseUrl = 'http://127.0.0.1:${server.port}';
     server.listen((req) async {
@@ -67,7 +69,7 @@ void main() {
         return;
       }
 
-      Map<String, dynamic> body;
+      dynamic body;
       if (req.uri.path == '/api/zigbee/devices') {
         const deviceA = {
           'ieeeAddr': '0xdef',
@@ -98,6 +100,19 @@ void main() {
             return;
           case 'reject':
             body = {'success': false};
+          case 'altKeys':
+            req.response
+              ..statusCode = 200
+              ..headers.contentType = io.ContentType.json
+              ..write(jsonEncode([
+                {
+                  'ieeeAddr': '0xdef',
+                  'friendly_name': 'Датчик',
+                  'ModelId': 'SNZB-02',
+                },
+              ]));
+            await req.response.close();
+            return;
           default:
             body = {
               'success': true,
@@ -107,13 +122,13 @@ void main() {
       } else if (req.uri.path == '/api/zigbee') {
         switch (q['action']) {
           case 'getStateValue':
-            body = {
-              'success': true,
-              'result': q['name'] == 'temperature' ? 25.3 : 'ON',
-            };
+            final value = q['name'] == 'temperature' ? 25.3 : 'ON';
+            body = zigbeeRaw
+                ? (value is num ? value : {'state': value})
+                : {'success': true, 'result': value};
           case 'setState':
             lastSetStateValue = q['value'];
-            body = {'success': true, 'result': {}};
+            body = zigbeeRaw ? {'ok': true} : {'success': true, 'result': {}};
           default:
             body = {'success': false};
         }
@@ -210,11 +225,53 @@ void main() {
         expect(devices.length, 2);
         expect(devices.map((d) => d.address), containsAll(['0xabc', '0xdef']));
 
+        devicesMode = 'altKeys';
+        devices = await SlsService.fetchDevices(baseUrl, 'tok');
+        expect(devices.single.name, 'Датчик');
+        expect(devices.single.model, 'SNZB-02');
+
         devicesMode = 'reject';
         expect(
           () => SlsService.fetchDevices(baseUrl, 'tok'),
           throwsA(isA<Exception>()),
         );
+      });
+    });
+
+    test('температура и состояние без обёртки success', () async {
+      await withRealHttp(() async {
+        zigbeeRaw = true;
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        final id = await db.createAquarium(
+          name: 'Тест',
+          volume: 100,
+          l: 80,
+          w: 35,
+          h: 45,
+          glassThicknessMm: 6,
+          airGapCm: 2,
+          substrateHeightCm: 3,
+          substrateDisplacementFactor: 0.5,
+        );
+        await db.updateAquariumSmart(
+          id,
+          smartBackend: 'sls',
+          slsBaseUrl: baseUrl,
+          slsToken: 'tok',
+          slsTempDev: '0xdef',
+        );
+        final aq = (await db.getAquariumById(id))!;
+
+        // Ответ-число напрямую.
+        expect(await SlsService.fetchTemperature(aq), 25.3);
+        // Ответ-объект состояний без обёртки.
+        expect(await SlsService.fetchSwitchState(baseUrl, 'tok', '0xabc'),
+            isTrue);
+        // Команда без success-обёртки считается успешной.
+        expect(await SlsService.setSwitch(baseUrl, 'tok', '0xabc', false),
+            isTrue);
+        expect(lastSetStateValue, 'OFF');
       });
     });
   });

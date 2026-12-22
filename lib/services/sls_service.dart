@@ -39,12 +39,38 @@ class SlsService {
     );
   }
 
-  /// Разбирает ответ шлюза {"success":true,"result":...}.
-  static dynamic _result(http.Response response) {
+  /// Достаёт значение из ответа шлюза. Форматы у прошивок разные:
+  /// {"success":true,"result":...}, просто result/имя состояния,
+  /// объект состояний или число/строка напрямую. Явный success:false
+  /// считаем отказом.
+  static dynamic _extractValue(http.Response response, String name) {
     if (response.statusCode != 200) return null;
-    final data = jsonDecode(response.body);
-    if (data is Map && data['success'] == true) return data['result'];
-    return null;
+    dynamic data;
+    try {
+      data = jsonDecode(response.body);
+    } catch (_) {
+      return null;
+    }
+    if (data is Map) {
+      if (data['success'] == false) return null;
+      if (data.containsKey('result')) return data['result'];
+      if (data.containsKey(name)) return data[name];
+      return null;
+    }
+    return data;
+  }
+
+  /// Успех команды: HTTP 200 и нет явного success:false
+  /// (обёртки success может не быть вовсе).
+  static bool _isOk(http.Response response) {
+    if (response.statusCode != 200) return false;
+    dynamic data;
+    try {
+      data = jsonDecode(response.body);
+    } catch (_) {
+      return true;
+    }
+    return !(data is Map && data['success'] == false);
   }
 
   static double? _asDouble(dynamic value) {
@@ -75,7 +101,7 @@ class SlsService {
           'name': 'temperature',
         }),
       ).timeout(const Duration(seconds: 10));
-      return _asDouble(_result(response));
+      return _asDouble(_extractValue(response, 'temperature'));
     } catch (e) {
       debugPrint('SLS: ошибка температуры ${aquarium.name}: $e');
       return null;
@@ -96,9 +122,11 @@ class SlsService {
           'name': 'state',
         }),
       ).timeout(const Duration(seconds: 10));
-      final state = _result(response)?.toString().toLowerCase();
-      if (state == 'on') return true;
-      if (state == 'off') return false;
+      final value = _extractValue(response, 'state');
+      if (value is bool) return value;
+      final state = value?.toString().toLowerCase();
+      if (state == 'on' || state == 'true') return true;
+      if (state == 'off' || state == 'false') return false;
       return null;
     } catch (e) {
       debugPrint('SLS: ошибка состояния $dev: $e');
@@ -122,9 +150,7 @@ class SlsService {
           'value': turnOn ? 'ON' : 'OFF',
         }),
       ).timeout(const Duration(seconds: 10));
-      if (response.statusCode != 200) return false;
-      final data = jsonDecode(response.body);
-      return data is Map && data['success'] == true;
+      return _isOk(response);
     } catch (e) {
       debugPrint('SLS: ошибка переключения $dev: $e');
       return false;
@@ -173,7 +199,11 @@ class SlsService {
     void addDevice(Map raw, [String? fallbackAddress]) {
       final ieee = raw['ieeeAddr']?.toString() ?? '';
       final nwk = raw['nwkAddr']?.toString() ?? '';
-      final friendly = raw['friendlyName']?.toString() ?? '';
+      final friendly = (raw['friendlyName'] ??
+              raw['friendly_name'] ??
+              raw['name'])
+          ?.toString() ??
+          '';
       final model =
           (raw['modelId'] ?? raw['ModelId'])?.toString() ?? '';
       final address = ieee.isNotEmpty
@@ -238,9 +268,7 @@ class SlsService {
           'plain': content,
         }))
         .timeout(const Duration(seconds: 15));
-    if (response.statusCode != 200) return false;
-    final data = jsonDecode(response.body);
-    return data is Map && data['success'] == true;
+    return _isOk(response);
   }
 
   /// Исполняет Lua-код на шлюзе.
@@ -255,9 +283,7 @@ class SlsService {
           'plain': code,
         }))
         .timeout(const Duration(seconds: 15));
-    if (response.statusCode != 200) return false;
-    final data = jsonDecode(response.body);
-    return data is Map && data['success'] == true;
+    return _isOk(response);
   }
 
   /// CSV логгера аквариума: строки «unix-секунды,температура».

@@ -88,10 +88,9 @@ class _SlsDevicePickerSheetState extends State<SlsDevicePickerSheet> {
                         dense: true,
                         title: Text(d.name, maxLines: 1),
                         subtitle: Text(
-                          [
-                            if (d.model.isNotEmpty) d.model,
-                            d.address,
-                          ].join(' · '),
+                          d.model.isNotEmpty
+                              ? '${d.model} - ${d.address}'
+                              : d.address,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 11),
