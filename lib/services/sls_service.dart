@@ -132,6 +132,8 @@ class SlsService {
   }
 
   /// Список устройств шлюза для выбора в настройках.
+  /// Формат ответа у прошивок разный: массив устройств, объект
+  /// «адрес → устройство», с обёрткой success или без — разбираем все.
   static Future<List<SlsDevice>> fetchDevices(
     String baseUrl,
     String token,
@@ -139,24 +141,68 @@ class SlsService {
     final response = await http
         .get(_uri(baseUrl, token, '/api/zigbee/devices'))
         .timeout(const Duration(seconds: 10));
-    final result = _result(response);
-    if (result is! List) return [];
+    if (response.statusCode != 200) {
+      throw Exception('HTTP ${response.statusCode}');
+    }
+
+    String snippet() => response.body.length > 160
+        ? '${response.body.substring(0, 160)}…'
+        : response.body;
+
+    dynamic data;
+    try {
+      data = jsonDecode(response.body);
+    } catch (_) {
+      data = null;
+    }
+    if (data == null) {
+      throw Exception('ответ не JSON: ${snippet()}');
+    }
+    if (data is Map && data['success'] == false) {
+      throw Exception('шлюз отклонил запрос (success:false) — '
+          'проверьте токен. Ответ: ${snippet()}');
+    }
+
+    // Снимаем обёртку success/result, если она есть.
+    dynamic list = data;
+    if (data is Map) {
+      list = data['result'] ?? data;
+    }
 
     final devices = <SlsDevice>[];
-    for (final raw in result) {
-      if (raw is! Map) continue;
+    void addDevice(Map raw, [String? fallbackAddress]) {
       final ieee = raw['ieeeAddr']?.toString() ?? '';
       final nwk = raw['nwkAddr']?.toString() ?? '';
       final friendly = raw['friendlyName']?.toString() ?? '';
-      final model = raw['modelId']?.toString() ?? '';
-      final address = ieee.isNotEmpty ? ieee : (nwk.isNotEmpty ? nwk : friendly);
-      if (address.isEmpty) continue;
+      final model =
+          (raw['modelId'] ?? raw['ModelId'])?.toString() ?? '';
+      final address = ieee.isNotEmpty
+          ? ieee
+          : (nwk.isNotEmpty
+              ? nwk
+              : (friendly.isNotEmpty ? friendly : (fallbackAddress ?? '')));
+      if (address.isEmpty) return;
       devices.add(SlsDevice(
         address: address,
         name: friendly.isNotEmpty ? friendly : address,
         model: model,
       ));
     }
+
+    if (list is List) {
+      for (final raw in list) {
+        if (raw is Map) addDevice(raw);
+      }
+    } else if (list is Map) {
+      // Объект «адрес → устройство».
+      for (final entry in list.entries) {
+        final raw = entry.value;
+        if (raw is Map) addDevice(raw, entry.key.toString());
+      }
+    } else {
+      throw Exception('неизвестный формат списка: ${snippet()}');
+    }
+
     devices.sort((a, b) => a.name.compareTo(b.name));
     return devices;
   }

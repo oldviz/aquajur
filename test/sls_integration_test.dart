@@ -16,11 +16,13 @@ void main() {
   String? lastSetStateValue;
   String? lastEvalCode;
   final files = <String, String>{};
+  var devicesMode = 'wrapped';
 
   setUp(() async {
     lastSetStateValue = null;
     lastEvalCode = null;
     files.clear();
+    devicesMode = 'wrapped';
     server = await io.HttpServer.bind(io.InternetAddress.loopbackIPv4, 0);
     baseUrl = 'http://127.0.0.1:${server.port}';
     server.listen((req) async {
@@ -67,21 +69,41 @@ void main() {
 
       Map<String, dynamic> body;
       if (req.uri.path == '/api/zigbee/devices') {
-        body = {
-          'success': true,
-          'result': [
-            {
-              'ieeeAddr': '0xdef',
-              'friendlyName': 'Датчик',
-              'modelId': 'SNZB-02',
-            },
-            {
-              'ieeeAddr': '0xabc',
-              'friendlyName': 'Лампа',
-              'modelId': 'TS0001',
-            },
-          ],
+        const deviceA = {
+          'ieeeAddr': '0xdef',
+          'friendlyName': 'Датчик',
+          'modelId': 'SNZB-02',
         };
+        const deviceB = {
+          'ieeeAddr': '0xabc',
+          'friendlyName': 'Лампа',
+          'modelId': 'TS0001',
+        };
+        switch (devicesMode) {
+          case 'rawList':
+            // Без обёртки success — просто массив.
+            req.response
+              ..statusCode = 200
+              ..headers.contentType = io.ContentType.json
+              ..write(jsonEncode([deviceA, deviceB]));
+            await req.response.close();
+            return;
+          case 'keyedMap':
+            // Объект «адрес → устройство».
+            req.response
+              ..statusCode = 200
+              ..headers.contentType = io.ContentType.json
+              ..write(jsonEncode({'0xdef': deviceA, '0xabc': deviceB}));
+            await req.response.close();
+            return;
+          case 'reject':
+            body = {'success': false};
+          default:
+            body = {
+              'success': true,
+              'result': [deviceA, deviceB],
+            };
+        }
       } else if (req.uri.path == '/api/zigbee') {
         switch (q['action']) {
           case 'getStateValue':
@@ -172,6 +194,27 @@ void main() {
         expect(devices.map((d) => d.name), ['Датчик', 'Лампа']);
         expect(devices.first.address, '0xdef');
         expect(devices.first.model, 'SNZB-02');
+      });
+    });
+
+    test('список устройств: массив без обёртки и объект по адресам',
+        () async {
+      await withRealHttp(() async {
+        devicesMode = 'rawList';
+        var devices = await SlsService.fetchDevices(baseUrl, 'tok');
+        expect(devices.length, 2);
+        expect(devices.first.address, '0xdef');
+
+        devicesMode = 'keyedMap';
+        devices = await SlsService.fetchDevices(baseUrl, 'tok');
+        expect(devices.length, 2);
+        expect(devices.map((d) => d.address), containsAll(['0xabc', '0xdef']));
+
+        devicesMode = 'reject';
+        expect(
+          () => SlsService.fetchDevices(baseUrl, 'tok'),
+          throwsA(isA<Exception>()),
+        );
       });
     });
   });

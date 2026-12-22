@@ -64,8 +64,7 @@ class _SlsDevicePickerSheetState extends State<SlsDevicePickerSheet> {
                     return Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text(
-                        'Не удалось получить список устройств. '
-                        'Проверьте адрес шлюза и токен.',
+                        'Не удалось получить список устройств: ${snap.error}',
                         style: TextStyle(color: cs.error),
                       ),
                     );
