@@ -265,4 +265,41 @@ end
       'scripts.removeCron("$name")\nscripts.addCron("$name", "$cron")',
     );
   }
+
+  /// Расписание света на шлюзе из интервалов светильника (HH:MM).
+  /// Пустой [dev] снимает расписание. Правила — inline-cron, переживают
+  /// перезагрузку шлюза; время шлюза должно быть синхронизировано (NTP).
+  static Future<bool> applyLightSchedule(
+    String baseUrl,
+    String token,
+    String lightId, {
+    required String dev,
+    required String startTime,
+    required String endTime,
+  }) async {
+    final name = 'aq_light_$lightId';
+    if (dev.trim().isEmpty) {
+      return evalCode(baseUrl, token, 'scripts.removeCron("$name")');
+    }
+    final on = _parseHm(startTime);
+    final off = _parseHm(endTime);
+    if (on == null || off == null) return false;
+    final code = 'scripts.removeCron("$name")\n'
+        "scripts.addCron('#zigbee.set(\"$dev\",\"state\",\"ON\")', "
+        '"${on.$2} ${on.$1} * * *")\n'
+        "scripts.addCron('#zigbee.set(\"$dev\",\"state\",\"OFF\")', "
+        '"${off.$2} ${off.$1} * * *")';
+    return evalCode(baseUrl, token, code);
+  }
+
+  static (int, int)? _parseHm(String value) {
+    final parts = value.split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
+    return (h, m);
+  }
 }

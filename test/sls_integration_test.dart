@@ -316,5 +316,36 @@ void main() {
         expect(lastEvalCode, contains('*/30 * * * *'));
       });
     });
+
+    test('расписание света: cron ON/OFF из интервалов, снятие по пустому dev',
+        () async {
+      await withRealHttp(() async {
+        final ok = await SlsService.applyLightSchedule(
+          baseUrl,
+          'tok',
+          'light1',
+          dev: '0xabc',
+          startTime: '08:00',
+          endTime: '20:30',
+        );
+        expect(ok, isTrue);
+        expect(lastEvalCode, contains('scripts.removeCron("aq_light_light1")'));
+        expect(lastEvalCode, contains('#zigbee.set("0xabc","state","ON")'));
+        expect(lastEvalCode, contains('"0 8 * * *"'));
+        expect(lastEvalCode, contains('#zigbee.set("0xabc","state","OFF")'));
+        expect(lastEvalCode, contains('"30 20 * * *"'));
+
+        final cleared = await SlsService.applyLightSchedule(
+          baseUrl,
+          'tok',
+          'light1',
+          dev: '',
+          startTime: '',
+          endTime: '',
+        );
+        expect(cleared, isTrue);
+        expect(lastEvalCode, 'scripts.removeCron("aq_light_light1")');
+      });
+    });
   });
 }

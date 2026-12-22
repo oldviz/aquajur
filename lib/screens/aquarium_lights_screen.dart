@@ -240,6 +240,54 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
         }
       }
 
+      // SLS: интервалы работы становятся расписанием на шлюзе (cron).
+      if (_isSls) {
+        final url =
+            SlsService.effective(widget.aquarium.slsBaseUrl, _globalSlsUrl);
+        final token =
+            SlsService.effective(widget.aquarium.slsToken, _globalSlsToken);
+        if (url != null && token != null) {
+          var failed = 0;
+          for (final entry in _lights) {
+            final id = entry.id;
+            if (id == null) continue;
+            final ok = await SlsService.applyLightSchedule(
+              url,
+              token,
+              id,
+              dev: _emptyToNull(entry.slsDev) ?? '',
+              startTime: entry.startTime,
+              endTime: entry.endTime,
+            );
+            if (!ok) failed++;
+          }
+          // Удалённые светильники — снимаем их расписания.
+          for (final light in oldLights) {
+            if (!keptLightIds.contains(light.id) &&
+                (light.slsDev ?? '').trim().isNotEmpty) {
+              await SlsService.applyLightSchedule(
+                url,
+                token,
+                light.id,
+                dev: '',
+                startTime: '',
+                endTime: '',
+              );
+            }
+          }
+          if (failed > 0 && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Не удалось применить расписания: $failed шт. '
+                  'Проверьте подключение к шлюзу.',
+                ),
+              ),
+            );
+          }
+        }
+      }
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Освещение сохранено')),
@@ -336,8 +384,9 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
                   _isSls
                       ? 'Адрес устройства нужен для управления светом через '
                           'SLS-шлюз (лампочка на плитке аквариума). '
-                          'Если светильник не подключён к умному дому — '
-                          'оставьте поле пустым.'
+                          'Интервалы включения/выключения применяются '
+                          'на шлюзе как расписание (cron) при сохранении; '
+                          'время шлюза должно быть синхронизировано (NTP).'
                       : widget.aquarium.smartBackend == 'off'
                           ? 'Умный дом для этого аквариума выключен '
                               '(настройки «Умный дом»). Привязки '

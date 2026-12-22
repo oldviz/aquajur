@@ -140,6 +140,27 @@ class _AquariumHaSettingsScreenState extends State<AquariumHaSettingsScreen> {
         slsTempDev: _emptyToNull(_slsTempDev),
       );
 
+      // При уходе с SLS снимаем расписания света на шлюзе,
+      // иначе cron продолжит щёлкать светом без приложения.
+      if (widget.aquarium.smartBackend == 'sls' && _backend != 'sls') {
+        try {
+          final url =
+              SlsService.effective(_emptyToNull(_slsBaseUrl), _globalSlsUrl);
+          final token =
+              SlsService.effective(_emptyToNull(_slsToken), _globalSlsToken);
+          if (url != null && token != null) {
+            final lights = await widget.db.lightsOf(widget.aquarium.id);
+            for (final l in lights) {
+              if ((l.slsDev ?? '').trim().isEmpty) continue;
+              await SlsService.applyLightSchedule(url, token, l.id,
+                  dev: '', startTime: '', endTime: '');
+            }
+          }
+        } catch (e) {
+          debugPrint('SLS: не удалось снять расписания: $e');
+        }
+      }
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Настройки сохранены')),
