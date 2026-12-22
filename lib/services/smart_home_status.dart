@@ -57,8 +57,11 @@ class SmartHomeStatus {
     }
   }
 
-  /// SLS: GET /api/info?token=... success:true — связь и токен верны,
-  /// success:false или 401/403 — ошибка авторизации, остальное — нет связи.
+  /// SLS: GET /api/info?token=...
+  /// Токен на шлюзе опционален (Settings → Users), а /api/info может
+  /// отдавать данные без обёртки success — поэтому HTTP 200 с валидным
+  /// JSON считается связью, если нет ЯВНОГО success:false. При явном
+  /// отказе пробуем без токена: если проходит — защита API не включена.
   static Future<SmartConnectionStatus> checkSls(
     String? url,
     String? token,
@@ -68,11 +71,19 @@ class SmartHomeStatus {
     if (u == null || u.isEmpty || t == null || t.isEmpty) {
       return SmartConnectionStatus.notConfigured;
     }
+
+    String snippet(String body) =>
+        body.length > 120 ? '${body.substring(0, 120)}…' : body;
+
+    Future<http.Response> get(bool withToken) {
+      final uri = Uri.parse('${_trimBase(u)}/api/info').replace(
+        queryParameters: withToken ? {'token': t} : <String, String>{},
+      );
+      return http.get(uri).timeout(const Duration(seconds: 8));
+    }
+
     try {
-      final uri = Uri.parse('${_trimBase(u)}/api/info')
-          .replace(queryParameters: {'token': t});
-      final response =
-          await http.get(uri).timeout(const Duration(seconds: 8));
+      final response = await get(true);
 
       final SmartConnectionStatus status;
       final String message;
@@ -83,13 +94,36 @@ class SmartHomeStatus {
         } catch (_) {
           data = null;
         }
-        if (data is Map && data['success'] == true) {
+        if (data is Map && data['success'] == false) {
+          // Явный отказ. Проверяем, не требует ли шлюз токен вообще.
+          final noToken = await get(false);
+          dynamic noTokenData;
+          try {
+            noTokenData = jsonDecode(noToken.body);
+          } catch (_) {
+            noTokenData = null;
+          }
+          if (noToken.statusCode == 200 &&
+              noTokenData is Map &&
+              noTokenData['success'] != false) {
+            status = SmartConnectionStatus.ok;
+            message = 'Связь есть; шлюз не требует токен '
+                '(защита API не включена)';
+          } else {
+            status = SmartConnectionStatus.authError;
+            message = 'Шлюз отклонил запрос (success:false) — '
+                'проверьте токен (Settings → Users). '
+                'Ответ: ${snippet(response.body)}';
+          }
+        } else if (data != null) {
           status = SmartConnectionStatus.ok;
-          message = 'Связь есть, токен принят';
+          message = data is Map && data['success'] == true
+              ? 'Связь есть, токен принят'
+              : 'Связь есть. Ответ: ${snippet(response.body)}';
         } else {
-          status = SmartConnectionStatus.authError;
-          message = 'Шлюз отклонил запрос (success:false) — '
-              'проверьте токен (Settings → Users)';
+          status = SmartConnectionStatus.offline;
+          message = 'Шлюз ответил не JSON — проверьте адрес. '
+              'Ответ: ${snippet(response.body)}';
         }
       } else if (response.statusCode == 401 || response.statusCode == 403) {
         status = SmartConnectionStatus.authError;

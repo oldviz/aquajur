@@ -13,9 +13,13 @@ import 'package:aquarium_journal/services/smart_home_status.dart';
 void main() {
   late io.HttpServer server;
   late String baseUrl;
+  var slsInfoRaw = false;
+  var slsRejectToken = false;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    slsInfoRaw = false;
+    slsRejectToken = false;
     server = await io.HttpServer.bind(io.InternetAddress.loopbackIPv4, 0);
     baseUrl = 'http://127.0.0.1:${server.port}';
     server.listen((req) async {
@@ -32,12 +36,23 @@ void main() {
           req.response.statusCode = 401;
         }
       } else if (req.uri.path == '/api/info') {
-        // SLS: валидный токен в query.
+        // SLS: режимы ответа для разных сценариев.
+        final Map<String, dynamic> body;
+        if (slsInfoRaw) {
+          body = {'version': '2026.01.01', 'freeMem': 12345};
+        } else if (slsRejectToken) {
+          body = q.containsKey('token')
+              ? {'success': false}
+              : {'success': true};
+        } else {
+          body = q['token'] == 'tok'
+              ? {'success': true}
+              : {'success': false};
+        }
         req.response
           ..statusCode = 200
           ..headers.contentType = io.ContentType.json
-          ..write(jsonEncode(
-              q['token'] == 'tok' ? {'success': true} : {'success': false}));
+          ..write(jsonEncode(body));
       } else {
         req.response.statusCode = 404;
       }
@@ -88,6 +103,26 @@ void main() {
         );
         expect(await SmartHomeStatus.checkSls('', ''),
             SmartConnectionStatus.notConfigured);
+      });
+    });
+
+    test('SLS: ответ без обёртки success — это связь, не ошибка токена',
+        () async {
+      slsInfoRaw = true;
+      await withRealHttp(() async {
+        expect(await SmartHomeStatus.checkSls(baseUrl, 'tok'),
+            SmartConnectionStatus.ok);
+      });
+    });
+
+    test('SLS: отказ с токеном, но без токена проходит — связь есть',
+        () async {
+      slsRejectToken = true;
+      await withRealHttp(() async {
+        expect(await SmartHomeStatus.checkSls(baseUrl, 'любой'),
+            SmartConnectionStatus.ok);
+        final entries = await SmartHomeLog.entries();
+        expect(entries.first.message, contains('не требует токен'));
       });
     });
 
