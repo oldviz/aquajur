@@ -4964,6 +4964,359 @@ class SuppliesCompanion extends UpdateCompanion<Supply> {
   }
 }
 
+class $TemperatureReadingsTable extends TemperatureReadings
+    with TableInfo<$TemperatureReadingsTable, TemperatureReading> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TemperatureReadingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _aquariumIdMeta =
+      const VerificationMeta('aquariumId');
+  @override
+  late final GeneratedColumn<String> aquariumId = GeneratedColumn<String>(
+      'aquarium_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('REFERENCES aquariums (id)'));
+  static const VerificationMeta _timeMeta = const VerificationMeta('time');
+  @override
+  late final GeneratedColumn<DateTime> time = GeneratedColumn<DateTime>(
+      'time', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<double> value = GeneratedColumn<double>(
+      'value', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _deletedMeta =
+      const VerificationMeta('deleted');
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+      'deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, aquariumId, time, value, updatedAt, deleted];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'temperature_readings';
+  @override
+  VerificationContext validateIntegrity(Insertable<TemperatureReading> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('aquarium_id')) {
+      context.handle(
+          _aquariumIdMeta,
+          aquariumId.isAcceptableOrUnknown(
+              data['aquarium_id']!, _aquariumIdMeta));
+    } else if (isInserting) {
+      context.missing(_aquariumIdMeta);
+    }
+    if (data.containsKey('time')) {
+      context.handle(
+          _timeMeta, time.isAcceptableOrUnknown(data['time']!, _timeMeta));
+    } else if (isInserting) {
+      context.missing(_timeMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+          _valueMeta, value.isAcceptableOrUnknown(data['value']!, _valueMeta));
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(_deletedMeta,
+          deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TemperatureReading map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TemperatureReading(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      aquariumId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}aquarium_id'])!,
+      time: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}time'])!,
+      value: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}value'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      deleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}deleted'])!,
+    );
+  }
+
+  @override
+  $TemperatureReadingsTable createAlias(String alias) {
+    return $TemperatureReadingsTable(attachedDatabase, alias);
+  }
+}
+
+class TemperatureReading extends DataClass
+    implements Insertable<TemperatureReading> {
+  final String id;
+  final String aquariumId;
+  final DateTime time;
+  final double value;
+  final DateTime updatedAt;
+  final bool deleted;
+  const TemperatureReading(
+      {required this.id,
+      required this.aquariumId,
+      required this.time,
+      required this.value,
+      required this.updatedAt,
+      required this.deleted});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['aquarium_id'] = Variable<String>(aquariumId);
+    map['time'] = Variable<DateTime>(time);
+    map['value'] = Variable<double>(value);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['deleted'] = Variable<bool>(deleted);
+    return map;
+  }
+
+  TemperatureReadingsCompanion toCompanion(bool nullToAbsent) {
+    return TemperatureReadingsCompanion(
+      id: Value(id),
+      aquariumId: Value(aquariumId),
+      time: Value(time),
+      value: Value(value),
+      updatedAt: Value(updatedAt),
+      deleted: Value(deleted),
+    );
+  }
+
+  factory TemperatureReading.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TemperatureReading(
+      id: serializer.fromJson<String>(json['id']),
+      aquariumId: serializer.fromJson<String>(json['aquariumId']),
+      time: serializer.fromJson<DateTime>(json['time']),
+      value: serializer.fromJson<double>(json['value']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'aquariumId': serializer.toJson<String>(aquariumId),
+      'time': serializer.toJson<DateTime>(time),
+      'value': serializer.toJson<double>(value),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deleted': serializer.toJson<bool>(deleted),
+    };
+  }
+
+  TemperatureReading copyWith(
+          {String? id,
+          String? aquariumId,
+          DateTime? time,
+          double? value,
+          DateTime? updatedAt,
+          bool? deleted}) =>
+      TemperatureReading(
+        id: id ?? this.id,
+        aquariumId: aquariumId ?? this.aquariumId,
+        time: time ?? this.time,
+        value: value ?? this.value,
+        updatedAt: updatedAt ?? this.updatedAt,
+        deleted: deleted ?? this.deleted,
+      );
+  TemperatureReading copyWithCompanion(TemperatureReadingsCompanion data) {
+    return TemperatureReading(
+      id: data.id.present ? data.id.value : this.id,
+      aquariumId:
+          data.aquariumId.present ? data.aquariumId.value : this.aquariumId,
+      time: data.time.present ? data.time.value : this.time,
+      value: data.value.present ? data.value.value : this.value,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TemperatureReading(')
+          ..write('id: $id, ')
+          ..write('aquariumId: $aquariumId, ')
+          ..write('time: $time, ')
+          ..write('value: $value, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, aquariumId, time, value, updatedAt, deleted);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TemperatureReading &&
+          other.id == this.id &&
+          other.aquariumId == this.aquariumId &&
+          other.time == this.time &&
+          other.value == this.value &&
+          other.updatedAt == this.updatedAt &&
+          other.deleted == this.deleted);
+}
+
+class TemperatureReadingsCompanion extends UpdateCompanion<TemperatureReading> {
+  final Value<String> id;
+  final Value<String> aquariumId;
+  final Value<DateTime> time;
+  final Value<double> value;
+  final Value<DateTime> updatedAt;
+  final Value<bool> deleted;
+  final Value<int> rowid;
+  const TemperatureReadingsCompanion({
+    this.id = const Value.absent(),
+    this.aquariumId = const Value.absent(),
+    this.time = const Value.absent(),
+    this.value = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TemperatureReadingsCompanion.insert({
+    required String id,
+    required String aquariumId,
+    required DateTime time,
+    required double value,
+    required DateTime updatedAt,
+    this.deleted = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        aquariumId = Value(aquariumId),
+        time = Value(time),
+        value = Value(value),
+        updatedAt = Value(updatedAt);
+  static Insertable<TemperatureReading> custom({
+    Expression<String>? id,
+    Expression<String>? aquariumId,
+    Expression<DateTime>? time,
+    Expression<double>? value,
+    Expression<DateTime>? updatedAt,
+    Expression<bool>? deleted,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (aquariumId != null) 'aquarium_id': aquariumId,
+      if (time != null) 'time': time,
+      if (value != null) 'value': value,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deleted != null) 'deleted': deleted,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TemperatureReadingsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? aquariumId,
+      Value<DateTime>? time,
+      Value<double>? value,
+      Value<DateTime>? updatedAt,
+      Value<bool>? deleted,
+      Value<int>? rowid}) {
+    return TemperatureReadingsCompanion(
+      id: id ?? this.id,
+      aquariumId: aquariumId ?? this.aquariumId,
+      time: time ?? this.time,
+      value: value ?? this.value,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deleted: deleted ?? this.deleted,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (aquariumId.present) {
+      map['aquarium_id'] = Variable<String>(aquariumId.value);
+    }
+    if (time.present) {
+      map['time'] = Variable<DateTime>(time.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<double>(value.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TemperatureReadingsCompanion(')
+          ..write('id: $id, ')
+          ..write('aquariumId: $aquariumId, ')
+          ..write('time: $time, ')
+          ..write('value: $value, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SyncMetaTable extends SyncMeta
     with TableInfo<$SyncMetaTable, SyncMetaData> {
   @override
@@ -5650,6 +6003,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $HydrobiontsTable hydrobionts = $HydrobiontsTable(this);
   late final $NotesTable notes = $NotesTable(this);
   late final $SuppliesTable supplies = $SuppliesTable(this);
+  late final $TemperatureReadingsTable temperatureReadings =
+      $TemperatureReadingsTable(this);
   late final $SyncMetaTable syncMeta = $SyncMetaTable(this);
   late final $NotificationRulesTable notificationRules =
       $NotificationRulesTable(this);
@@ -5668,6 +6023,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         hydrobionts,
         notes,
         supplies,
+        temperatureReadings,
         syncMeta,
         notificationRules
       ];
@@ -5812,6 +6168,23 @@ final class $$AquariumsTableReferences
         .filter((f) => f.aquariumId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_notesRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+
+  static MultiTypedResultKey<$TemperatureReadingsTable,
+      List<TemperatureReading>> _temperatureReadingsRefsTable(
+          _$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(db.temperatureReadings,
+          aliasName: 'aquariums__id__temperature_readings__aquarium_id');
+
+  $$TemperatureReadingsTableProcessedTableManager get temperatureReadingsRefs {
+    final manager = $$TemperatureReadingsTableTableManager(
+            $_db, $_db.temperatureReadings)
+        .filter((f) => f.aquariumId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache =
+        $_typedResult.readTableOrNull(_temperatureReadingsRefsTable($_db));
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: cache));
   }
@@ -6013,6 +6386,27 @@ class $$AquariumsTableFilterComposer
             $$NotesTableFilterComposer(
               $db: $db,
               $table: $db.notes,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+
+  Expression<bool> temperatureReadingsRefs(
+      Expression<bool> Function($$TemperatureReadingsTableFilterComposer f) f) {
+    final $$TemperatureReadingsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.temperatureReadings,
+        getReferencedColumn: (t) => t.aquariumId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TemperatureReadingsTableFilterComposer(
+              $db: $db,
+              $table: $db.temperatureReadings,
               $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
               joinBuilder: joinBuilder,
               $removeJoinBuilderFromRootComposer:
@@ -6301,6 +6695,29 @@ class $$AquariumsTableAnnotationComposer
             ));
     return f(composer);
   }
+
+  Expression<T> temperatureReadingsRefs<T extends Object>(
+      Expression<T> Function($$TemperatureReadingsTableAnnotationComposer a)
+          f) {
+    final $$TemperatureReadingsTableAnnotationComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.id,
+            referencedTable: $db.temperatureReadings,
+            getReferencedColumn: (t) => t.aquariumId,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$TemperatureReadingsTableAnnotationComposer(
+                  $db: $db,
+                  $table: $db.temperatureReadings,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return f(composer);
+  }
 }
 
 class $$AquariumsTableTableManager extends RootTableManager<
@@ -6320,7 +6737,8 @@ class $$AquariumsTableTableManager extends RootTableManager<
         bool fertilizerApplicationsRefs,
         bool maintenanceRecordsRefs,
         bool hydrobiontsRefs,
-        bool notesRefs})> {
+        bool notesRefs,
+        bool temperatureReadingsRefs})> {
   $$AquariumsTableTableManager(_$AppDatabase db, $AquariumsTable table)
       : super(TableManagerState(
           db: db,
@@ -6439,7 +6857,8 @@ class $$AquariumsTableTableManager extends RootTableManager<
               fertilizerApplicationsRefs = false,
               maintenanceRecordsRefs = false,
               hydrobiontsRefs = false,
-              notesRefs = false}) {
+              notesRefs = false,
+              temperatureReadingsRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [
@@ -6448,7 +6867,8 @@ class $$AquariumsTableTableManager extends RootTableManager<
                 if (fertilizerApplicationsRefs) db.fertilizerApplications,
                 if (maintenanceRecordsRefs) db.maintenanceRecords,
                 if (hydrobiontsRefs) db.hydrobionts,
-                if (notesRefs) db.notes
+                if (notesRefs) db.notes,
+                if (temperatureReadingsRefs) db.temperatureReadings
               ],
               addJoins: null,
               getPrefetchedDataCallback: (items) async {
@@ -6532,6 +6952,21 @@ class $$AquariumsTableTableManager extends RootTableManager<
                             $$AquariumsTableReferences(db, table, p0).notesRefs,
                         currentColumn: 'id',
                         referencedColumn: 'aquarium_id',
+                        typedResults: items),
+                  if (temperatureReadingsRefs)
+                    await $_getPrefetchedDataByColumns<
+                            Aquarium,
+                            $AquariumsTable,
+                            TemperatureReading,
+                            $TemperatureReadingsTable>(
+                        currentTable: table,
+                        referencedTable: $$AquariumsTableReferences
+                            ._temperatureReadingsRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$AquariumsTableReferences(db, table, p0)
+                                .temperatureReadingsRefs,
+                        currentColumn: 'id',
+                        referencedColumn: 'aquarium_id',
                         typedResults: items)
                 ];
               },
@@ -6557,7 +6992,8 @@ typedef $$AquariumsTableProcessedTableManager = ProcessedTableManager<
         bool fertilizerApplicationsRefs,
         bool maintenanceRecordsRefs,
         bool hydrobiontsRefs,
-        bool notesRefs})>;
+        bool notesRefs,
+        bool temperatureReadingsRefs})>;
 typedef $$AquariumLightsTableCreateCompanionBuilder = AquariumLightsCompanion
     Function({
   required String id,
@@ -9472,6 +9908,301 @@ typedef $$SuppliesTableProcessedTableManager = ProcessedTableManager<
     (Supply, BaseReferences<_$AppDatabase, $SuppliesTable, Supply>),
     Supply,
     PrefetchHooks Function()>;
+typedef $$TemperatureReadingsTableCreateCompanionBuilder
+    = TemperatureReadingsCompanion Function({
+  required String id,
+  required String aquariumId,
+  required DateTime time,
+  required double value,
+  required DateTime updatedAt,
+  Value<bool> deleted,
+  Value<int> rowid,
+});
+typedef $$TemperatureReadingsTableUpdateCompanionBuilder
+    = TemperatureReadingsCompanion Function({
+  Value<String> id,
+  Value<String> aquariumId,
+  Value<DateTime> time,
+  Value<double> value,
+  Value<DateTime> updatedAt,
+  Value<bool> deleted,
+  Value<int> rowid,
+});
+
+final class $$TemperatureReadingsTableReferences extends BaseReferences<
+    _$AppDatabase, $TemperatureReadingsTable, TemperatureReading> {
+  $$TemperatureReadingsTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static $AquariumsTable _aquariumIdTable(_$AppDatabase db) => db.aquariums
+      .createAlias('temperature_readings__aquarium_id__aquariums__id');
+
+  $$AquariumsTableProcessedTableManager get aquariumId {
+    final $_column = $_itemColumn<String>('aquarium_id')!;
+
+    final manager = $$AquariumsTableTableManager($_db, $_db.aquariums)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_aquariumIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$TemperatureReadingsTableFilterComposer
+    extends Composer<_$AppDatabase, $TemperatureReadingsTable> {
+  $$TemperatureReadingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get time => $composableBuilder(
+      column: $table.time, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get value => $composableBuilder(
+      column: $table.value, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get deleted => $composableBuilder(
+      column: $table.deleted, builder: (column) => ColumnFilters(column));
+
+  $$AquariumsTableFilterComposer get aquariumId {
+    final $$AquariumsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.aquariumId,
+        referencedTable: $db.aquariums,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$AquariumsTableFilterComposer(
+              $db: $db,
+              $table: $db.aquariums,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$TemperatureReadingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $TemperatureReadingsTable> {
+  $$TemperatureReadingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get time => $composableBuilder(
+      column: $table.time, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get value => $composableBuilder(
+      column: $table.value, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get deleted => $composableBuilder(
+      column: $table.deleted, builder: (column) => ColumnOrderings(column));
+
+  $$AquariumsTableOrderingComposer get aquariumId {
+    final $$AquariumsTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.aquariumId,
+        referencedTable: $db.aquariums,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$AquariumsTableOrderingComposer(
+              $db: $db,
+              $table: $db.aquariums,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$TemperatureReadingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TemperatureReadingsTable> {
+  $$TemperatureReadingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get time =>
+      $composableBuilder(column: $table.time, builder: (column) => column);
+
+  GeneratedColumn<double> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  $$AquariumsTableAnnotationComposer get aquariumId {
+    final $$AquariumsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.aquariumId,
+        referencedTable: $db.aquariums,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$AquariumsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.aquariums,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$TemperatureReadingsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $TemperatureReadingsTable,
+    TemperatureReading,
+    $$TemperatureReadingsTableFilterComposer,
+    $$TemperatureReadingsTableOrderingComposer,
+    $$TemperatureReadingsTableAnnotationComposer,
+    $$TemperatureReadingsTableCreateCompanionBuilder,
+    $$TemperatureReadingsTableUpdateCompanionBuilder,
+    (TemperatureReading, $$TemperatureReadingsTableReferences),
+    TemperatureReading,
+    PrefetchHooks Function({bool aquariumId})> {
+  $$TemperatureReadingsTableTableManager(
+      _$AppDatabase db, $TemperatureReadingsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TemperatureReadingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TemperatureReadingsTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TemperatureReadingsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> aquariumId = const Value.absent(),
+            Value<DateTime> time = const Value.absent(),
+            Value<double> value = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<bool> deleted = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              TemperatureReadingsCompanion(
+            id: id,
+            aquariumId: aquariumId,
+            time: time,
+            value: value,
+            updatedAt: updatedAt,
+            deleted: deleted,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String aquariumId,
+            required DateTime time,
+            required double value,
+            required DateTime updatedAt,
+            Value<bool> deleted = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              TemperatureReadingsCompanion.insert(
+            id: id,
+            aquariumId: aquariumId,
+            time: time,
+            value: value,
+            updatedAt: updatedAt,
+            deleted: deleted,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$TemperatureReadingsTable, TemperatureReading>(
+                        table),
+                    $$TemperatureReadingsTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({aquariumId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (aquariumId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.aquariumId,
+                    referencedTable: $$TemperatureReadingsTableReferences
+                        ._aquariumIdTable(db),
+                    referencedColumn: $$TemperatureReadingsTableReferences
+                        ._aquariumIdTable(db)
+                        .id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$TemperatureReadingsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $TemperatureReadingsTable,
+    TemperatureReading,
+    $$TemperatureReadingsTableFilterComposer,
+    $$TemperatureReadingsTableOrderingComposer,
+    $$TemperatureReadingsTableAnnotationComposer,
+    $$TemperatureReadingsTableCreateCompanionBuilder,
+    $$TemperatureReadingsTableUpdateCompanionBuilder,
+    (TemperatureReading, $$TemperatureReadingsTableReferences),
+    TemperatureReading,
+    PrefetchHooks Function({bool aquariumId})>;
 typedef $$SyncMetaTableCreateCompanionBuilder = SyncMetaCompanion Function({
   required String key,
   required String value,
@@ -9864,6 +10595,8 @@ class $AppDatabaseManager {
       $$NotesTableTableManager(_db, _db.notes);
   $$SuppliesTableTableManager get supplies =>
       $$SuppliesTableTableManager(_db, _db.supplies);
+  $$TemperatureReadingsTableTableManager get temperatureReadings =>
+      $$TemperatureReadingsTableTableManager(_db, _db.temperatureReadings);
   $$SyncMetaTableTableManager get syncMeta =>
       $$SyncMetaTableTableManager(_db, _db.syncMeta);
   $$NotificationRulesTableTableManager get notificationRules =>

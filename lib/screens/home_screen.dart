@@ -6,6 +6,7 @@ import '../database/app_database.dart';
 import '../services/ui_refresh_signal.dart';
 import '../services/ha_service.dart';
 import '../services/sls_service.dart';
+import '../services/sls_temperature_archive.dart';
 import 'aquarium_detail_screen.dart';
 import 'knowledge_base_screen.dart';
 import 'settings_screen.dart';
@@ -174,10 +175,31 @@ class _HomeScreenState extends State<HomeScreen> {
                         fallbackUrl: _globalHaUrl,
                         fallbackToken: _globalHaToken,
                       ))
-                .then((t) {
-              if (t != null) temps[a.id] = t;
+                .then((t) async {
+              if (t != null) {
+                temps[a.id] = t;
+                if (isSls) {
+                  // Текущее показание — тоже в архив (плотнее сетка,
+                  // пока приложение открыто).
+                  await widget.db.mergeTemperatureReadings(
+                    a.id,
+                    [(time: DateTime.now(), value: t)],
+                  );
+                }
+              }
             }),
           );
+          if (isSls) {
+            // Забираем кольцевой буфер логгера шлюза в архив приложения.
+            pending.add(() async {
+              try {
+                await SlsTemperatureArchive.syncFromGateway(
+                    widget.db, a, url, token);
+              } catch (e) {
+                debugPrint('SLS: архив температуры недоступен: $e');
+              }
+            }());
+          }
         }
 
         for (final l in boundLights) {
@@ -256,16 +278,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openTemperatureChart(Aquarium aquarium) async {
-    if (aquarium.smartBackend == 'sls') {
-      // История для SLS появится на следующем этапе (логгер + архив).
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('График истории для SLS появится в следующем обновлении'),
-        ),
-      );
-      return;
-    }
-    final entityId = aquarium.haTempEntityId?.trim();
+    if (aquarium.smartBackend == 'off') return;
+    final entityId = (aquarium.smartBackend == 'sls'
+            ? aquarium.slsTempDev
+            : aquarium.haTempEntityId)
+        ?.trim();
     if (entityId == null || entityId.isEmpty) return;
 
     await Navigator.push(

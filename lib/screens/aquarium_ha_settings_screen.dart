@@ -100,6 +100,30 @@ class _AquariumHaSettingsScreenState extends State<AquariumHaSettingsScreen> {
     }
   }
 
+  Future<void> _deployLogger() async {
+    final url = SlsService.effective(_slsBaseUrl.text, _globalSlsUrl);
+    final token = SlsService.effective(_slsToken.text, _globalSlsToken);
+    final dev = _slsTempDev.text.trim();
+    if (url == null || token == null || dev.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Укажите адрес шлюза, токен и датчик температуры'),
+        ),
+      );
+      return;
+    }
+    final ok =
+        await SlsService.deployLogger(url, token, widget.aquarium.id, dev);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok
+            ? 'Логгер развёрнут: запись каждые 30 минут'
+            : 'Не удалось развернуть логгер — проверьте подключение'),
+      ),
+    );
+  }
+
   Future<void> _save() async {
     if (_isSaving) return;
     setState(() => _isSaving = true);
@@ -296,6 +320,19 @@ class _AquariumHaSettingsScreenState extends State<AquariumHaSettingsScreen> {
                     icon: Icon(Icons.list, color: cs.primary),
                   ),
                 ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _deployLogger,
+                icon: const Icon(Icons.upload_file, size: 18),
+                label: const Text('Развернуть логгер температуры на шлюзе'),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Логгер пишет показания каждые 30 минут в файл шлюза; '
+                'приложение забирает их в свой архив при обновлении — '
+                'история копится даже при выключенном телефоне.',
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
               ),
             ],
           ],

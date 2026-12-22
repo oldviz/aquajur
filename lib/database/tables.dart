@@ -172,6 +172,21 @@ class Supplies extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Архив показаний температуры (SLS-бэкенд): приложение забирает
+/// буфер с шлюза и копит историю у себя. id детерминированный
+/// (аквариум + время) — точки с разных устройств не дублируются.
+class TemperatureReadings extends Table {
+  TextColumn get id => text()();
+  TextColumn get aquariumId => text().references(Aquariums, #id)();
+  DateTimeColumn get time => dateTime()();
+  RealColumn get value => real()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class SyncMeta extends Table {
   TextColumn get key => text()();
   TextColumn get value => text()();

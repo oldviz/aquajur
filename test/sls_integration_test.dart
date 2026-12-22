@@ -7,22 +7,65 @@ import 'package:material_ui/material_ui.dart';
 import 'package:aquarium_journal/database/app_database.dart';
 import 'package:aquarium_journal/screens/aquarium_ha_settings_screen.dart';
 import 'package:aquarium_journal/services/sls_service.dart';
+import 'package:aquarium_journal/services/sls_temperature_archive.dart';
 
 void main() {
   late io.HttpServer server;
   late String baseUrl;
   String? lastSetStateValue;
+  String? lastEvalCode;
+  final files = <String, String>{};
 
   setUp(() async {
     lastSetStateValue = null;
+    lastEvalCode = null;
+    files.clear();
     server = await io.HttpServer.bind(io.InternetAddress.loopbackIPv4, 0);
     baseUrl = 'http://127.0.0.1:${server.port}';
     server.listen((req) async {
       final q = req.uri.queryParameters;
-      Map<String, dynamic> body;
       if (q['token'] != 'tok') {
-        body = {'success': false};
-      } else if (req.uri.path == '/api/zigbee/devices') {
+        req.response
+          ..statusCode = 200
+          ..headers.contentType = io.ContentType.json
+          ..write(jsonEncode({'success': false}));
+        await req.response.close();
+        return;
+      }
+
+      // Файловое хранилище шлюза.
+      if (req.uri.path == '/api/storage') {
+        final path = q['path'] ?? '';
+        if (req.method == 'POST') {
+          files[path] = q['plain'] ?? '';
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = io.ContentType.json
+            ..write(jsonEncode({'success': true}));
+        } else if (files.containsKey(path)) {
+          req.response
+            ..statusCode = 200
+            ..write(files[path]);
+        } else {
+          req.response.statusCode = 404;
+        }
+        await req.response.close();
+        return;
+      }
+
+      // Запуск Lua-кода.
+      if (req.uri.path == '/api/scripts') {
+        lastEvalCode = q['plain'];
+        req.response
+          ..statusCode = 200
+          ..headers.contentType = io.ContentType.json
+          ..write(jsonEncode({'success': true}));
+        await req.response.close();
+        return;
+      }
+
+      Map<String, dynamic> body;
+      if (req.uri.path == '/api/zigbee/devices') {
         body = {
           'success': true,
           'result': [
@@ -201,6 +244,77 @@ void main() {
       expect(saved.slsBaseUrl, 'http://sls.local');
       expect(saved.slsToken, 'sls-token');
       expect(saved.slsTempDev, '0xdef');
+    });
+  });
+
+  group('логгер температуры и архив', () {
+    Future<void> withRealHttp(Future<void> Function() body) async {
+      final previous = io.HttpOverrides.current;
+      io.HttpOverrides.global = null;
+      try {
+        await body();
+      } finally {
+        io.HttpOverrides.global = previous;
+      }
+    }
+
+    test('parseCsv: валидные строки, битые пропускаются, сортировка', () {
+      final points = SlsTemperatureArchive.parseCsv(
+        '200,25.5\n100,24.0\nбитая строка\n300,abc\n\n',
+      );
+      expect(points.length, 2);
+      expect(points[0].value, 24.0);
+      expect(points[1].value, 25.5);
+      expect(points[0].time.isBefore(points[1].time), isTrue);
+    });
+
+    test('архив: дедупликация точек и синхронизация с шлюза', () async {
+      await withRealHttp(() async {
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        final id = await db.createAquarium(
+          name: 'Тест',
+          volume: 100,
+          l: 80,
+          w: 35,
+          h: 45,
+          glassThicknessMm: 6,
+          airGapCm: 2,
+          substrateHeightCm: 3,
+          substrateDisplacementFactor: 0.5,
+        );
+        final aq = (await db.getAquariumById(id))!;
+
+        final t1 = DateTime(2026, 12, 20, 10, 0);
+        final t2 = DateTime(2026, 12, 20, 10, 30);
+        await db.mergeTemperatureReadings(id, [
+          (time: t1, value: 25.0),
+          (time: t1, value: 25.0), // дубль
+          (time: t2, value: 25.4),
+        ]);
+        var rows = await db.temperatureReadingsFor(id);
+        expect(rows.length, 2);
+
+        // Буфер логгера на шлюзе.
+        files['/int/${SlsService.loggerName(id)}.csv'] =
+            '${t2.millisecondsSinceEpoch ~/ 1000},25.4\n'
+            '${DateTime(2026, 12, 20, 11).millisecondsSinceEpoch ~/ 1000},25.8\n';
+        final merged = await SlsTemperatureArchive.syncFromGateway(
+            db, aq, baseUrl, 'tok');
+        expect(merged, 2);
+        rows = await db.temperatureReadingsFor(id);
+        expect(rows.length, 3); // дубль t2 не добавился
+
+        // Развёртывание логгера: файл скрипта + cron каждые 30 минут.
+        final ok = await SlsService.deployLogger(baseUrl, 'tok', id, '0xdef');
+        expect(ok, isTrue);
+        final script = files['/int/${SlsService.loggerName(id)}.lua'];
+        expect(script, contains('local dev = "0xdef"'));
+        expect(script, contains('zigbee.value(dev, "temperature")'));
+        expect(script, contains('524288')); // ротация
+        expect(lastEvalCode, contains('scripts.addCron'));
+        expect(lastEvalCode, contains('*/30 * * * *'));
+      });
     });
   });
 }

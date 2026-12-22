@@ -160,4 +160,109 @@ class SlsService {
     devices.sort((a, b) => a.name.compareTo(b.name));
     return devices;
   }
+
+  // ── Файлы и скрипты шлюза (логгер температуры) ───────────────────
+
+  /// Имя скрипта/файла логгера аквариума.
+  static String loggerName(String aquariumId) => 'aq_temp_$aquariumId';
+
+  /// Читает файл шлюза (тело ответа — содержимое файла).
+  static Future<String?> readFile(
+    String baseUrl,
+    String token,
+    String path,
+  ) async {
+    final response = await http
+        .get(_uri(baseUrl, token, '/api/storage', {'path': path}))
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) return null;
+    return response.body;
+  }
+
+  /// Записывает файл шлюза (перезапись).
+  static Future<bool> writeFile(
+    String baseUrl,
+    String token,
+    String path,
+    String content,
+  ) async {
+    final response = await http
+        .post(_uri(baseUrl, token, '/api/storage', {
+          'path': path,
+          'plain': content,
+        }))
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) return false;
+    final data = jsonDecode(response.body);
+    return data is Map && data['success'] == true;
+  }
+
+  /// Исполняет Lua-код на шлюзе.
+  static Future<bool> evalCode(
+    String baseUrl,
+    String token,
+    String code,
+  ) async {
+    final response = await http
+        .get(_uri(baseUrl, token, '/api/scripts', {
+          'action': 'evalCode',
+          'plain': code,
+        }))
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) return false;
+    final data = jsonDecode(response.body);
+    return data is Map && data['success'] == true;
+  }
+
+  /// CSV логгера аквариума: строки «unix-секунды,температура».
+  static Future<String?> readLoggerCsv(
+    String baseUrl,
+    String token,
+    String aquariumId,
+  ) =>
+      readFile(baseUrl, token, '/int/${loggerName(aquariumId)}.csv');
+
+  /// Разворачивает логгер на шлюзе: пишет Lua-скрипт и ставит cron.
+  /// Логгер дописывает показания в CSV и ротирует файл > 512 КБ
+  /// (оставляет свежую половину) — внутренняя флеш не забивается.
+  static Future<bool> deployLogger(
+    String baseUrl,
+    String token,
+    String aquariumId,
+    String dev, {
+    int intervalMinutes = 30,
+  }) async {
+    final name = loggerName(aquariumId);
+    final script = '''
+-- Лог температуры аквариума. Развёрнуто приложением Aquarium Journal.
+local dev = "$dev"
+local file = "/int/$name.csv"
+local t = zigbee.value(dev, "temperature")
+if t ~= nil then
+  os.fileWrite(file, tostring(os.time()) .. "," .. tostring(t) .. "\\n", true)
+  local size = os.fileSize(file)
+  if size ~= nil and size > 524288 then
+    local data = os.fileRead(file)
+    if data ~= nil then
+      local half = string.sub(data, math.floor(#data / 2))
+      local nl = string.find(half, "\\n", 1, true)
+      if nl ~= nil then half = string.sub(half, nl + 1) end
+      os.fileWrite(file, half, false)
+    end
+  end
+end
+''';
+    final wrote =
+        await writeFile(baseUrl, token, '/int/$name.lua', script);
+    if (!wrote) return false;
+
+    final cron = intervalMinutes >= 60
+        ? '0 */${intervalMinutes ~/ 60} * * *'
+        : '*/$intervalMinutes * * * *';
+    return evalCode(
+      baseUrl,
+      token,
+      'scripts.removeCron("$name")\nscripts.addCron("$name", "$cron")',
+    );
+  }
 }

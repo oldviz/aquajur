@@ -32,6 +32,7 @@ extension DbSync on AppDatabase {
         hydrobionts.actualTableName,
         notes.actualTableName,
         supplies.actualTableName,
+        temperatureReadings.actualTableName,
       ];
 
   Map<String, List<String>> get dateCols => {
@@ -68,6 +69,10 @@ extension DbSync on AppDatabase {
           supplies.expiryDate.name,
           supplies.openedAt.name,
           supplies.updatedAt.name,
+        ],
+        temperatureReadings.actualTableName: [
+          temperatureReadings.time.name,
+          temperatureReadings.updatedAt.name,
         ],
       };
 
@@ -379,7 +384,27 @@ extension DbSync on AppDatabase {
         upsert: (row) async => into(supplies)
             .insert(_supplyFromRow(row), mode: InsertMode.insertOrReplace),
       ),
+      _SyncTableTarget(
+        table: temperatureReadings.actualTableName,
+        idColumn: temperatureReadings.id.name,
+        updatedAtColumn: temperatureReadings.updatedAt.name,
+        upsert: (row) async => into(temperatureReadings).insert(
+          _readingFromRow(row),
+          mode: InsertMode.insertOrReplace,
+        ),
+      ),
     ];
+  }
+
+  TemperatureReadingsCompanion _readingFromRow(Map<String, dynamic> row) {
+    return TemperatureReadingsCompanion.insert(
+      id: _asString(row[temperatureReadings.id.name]),
+      aquariumId: _asString(row[temperatureReadings.aquariumId.name]),
+      time: _asDate(row[temperatureReadings.time.name]),
+      value: _asDouble(row[temperatureReadings.value.name]),
+      updatedAt: _asDate(row[temperatureReadings.updatedAt.name]),
+      deleted: Value(_asBool(row[temperatureReadings.deleted.name])),
+    );
   }
 
   SuppliesCompanion _supplyFromRow(Map<String, dynamic> row) {

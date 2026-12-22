@@ -4,6 +4,8 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import '../database/app_database.dart';
 import '../services/ha_service.dart';
+import '../services/sls_service.dart';
+import '../services/sls_temperature_archive.dart';
 
 enum _ChartRange { hours24, days7, days30 }
 
@@ -180,6 +182,49 @@ class _HaTemperatureChartScreenState extends State<HaTemperatureChartScreen> {
       _error = null;
       _periodLabel = window.label;
     });
+
+    // SLS-бэкенд: история — из архива приложения; перед чтением
+    // забираем кольцевой буфер логгера шлюза (если доступен).
+    if (widget.aquarium.smartBackend == 'sls') {
+      final globalUrl = await widget.db.getMeta('slsBaseUrl');
+      final globalToken = await widget.db.getMeta('slsToken');
+      final url =
+          SlsService.effective(widget.aquarium.slsBaseUrl, globalUrl);
+      final token =
+          SlsService.effective(widget.aquarium.slsToken, globalToken);
+      final dev = widget.aquarium.slsTempDev?.trim();
+      if (url == null || token == null || dev == null || dev.isEmpty) {
+        if (!mounted) return;
+        setState(() {
+          _loading = false;
+          _error = 'Датчик температуры не настроен';
+        });
+        return;
+      }
+      try {
+        await SlsTemperatureArchive.syncFromGateway(
+            widget.db, widget.aquarium, url, token);
+      } catch (e) {
+        debugPrint('SLS: буфер логгера недоступен: $e');
+      }
+      final rows = await widget.db.temperatureReadingsFor(
+        widget.aquarium.id,
+        since: window.start,
+        until: window.end,
+      );
+      if (!mounted) return;
+      setState(() {
+        _points = [
+          for (final r in rows)
+            HaTemperaturePoint(time: r.time, value: r.value),
+        ];
+        _windowStart = window.start;
+        _windowEnd = window.end;
+        _loading = false;
+        _initViewport();
+      });
+      return;
+    }
 
     // Учитываем и локальные настройки аквариума, и глобальные из настроек приложения
     final globalUrl = await widget.db.getMeta('haBaseUrl');

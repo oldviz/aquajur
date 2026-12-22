@@ -22,6 +22,7 @@ part 'db_hydrobionts.dart';
 part 'db_notes.dart';
 part 'db_notifications.dart';
 part 'db_supplies.dart';
+part 'db_temperature_readings.dart';
 
 @DriftDatabase(
   tables: [
@@ -35,6 +36,7 @@ part 'db_supplies.dart';
     Hydrobionts,
     Notes,
     Supplies,
+    TemperatureReadings,
     SyncMeta,
     NotificationRules,
   ],
@@ -55,8 +57,9 @@ class AppDatabase extends _$AppDatabase {
   /// 19 — запасы (Supplies): корма/тесты/лекарства со сроками годности.
   /// 20 — ёмкость упаковки запасов (packageSize/packageUnit).
   /// 21 — бэкенд умного дома (HA/SLS) и поля SLS у аквариумов/светильников.
+  /// 22 — архив показаний температуры (TemperatureReadings) для SLS.
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 22;
 
   /// Имя единого теста pH. Должно совпадать с Catalog.
   static const String phTypeName = 'pH: Кислотность';
@@ -236,6 +239,10 @@ class AppDatabase extends _$AppDatabase {
             if (!lightNames.contains('sls_dev')) {
               await m.addColumn(aquariumLights, aquariumLights.slsDev);
             }
+          }
+
+          if (from < 22) {
+            await m.create(temperatureReadings);
           }
         },
       );
