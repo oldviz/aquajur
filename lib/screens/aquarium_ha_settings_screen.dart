@@ -1,9 +1,15 @@
 // lib/screens/aquarium_ha_settings_screen.dart
 import 'package:material_ui/material_ui.dart';
 import '../database/app_database.dart';
+import '../services/sls_service.dart';
+import '../widgets/sls_device_picker.dart';
 
-/// Экран настроек Home Assistant для конкретного аквариума:
+/// Экран настроек умного дома для конкретного аквариума:
+/// выбор бэкенда (Home Assistant / SLS-шлюз / выключено),
 /// переопределение сервера/токена и датчик температуры.
+///
+/// Поля неактивного бэкенда СКРЫТЫ, но их данные сохраняются —
+/// переключение туда-обратно ничего не теряет.
 ///
 /// Привязки выключателей света здесь НЕ живут — они настраиваются
 /// в карточке каждого светильника на экране «Настройки света».
@@ -23,6 +29,8 @@ class AquariumHaSettingsScreen extends StatefulWidget {
 }
 
 class _AquariumHaSettingsScreenState extends State<AquariumHaSettingsScreen> {
+  late String _backend = widget.aquarium.smartBackend;
+
   late final TextEditingController _haBaseUrl =
       TextEditingController(text: widget.aquarium.haBaseUrl ?? '');
   late final TextEditingController _haAccessToken =
@@ -30,13 +38,42 @@ class _AquariumHaSettingsScreenState extends State<AquariumHaSettingsScreen> {
   late final TextEditingController _haTempEntityId =
       TextEditingController(text: widget.aquarium.haTempEntityId ?? '');
 
+  late final TextEditingController _slsBaseUrl =
+      TextEditingController(text: widget.aquarium.slsBaseUrl ?? '');
+  late final TextEditingController _slsToken =
+      TextEditingController(text: widget.aquarium.slsToken ?? '');
+  late final TextEditingController _slsTempDev =
+      TextEditingController(text: widget.aquarium.slsTempDev ?? '');
+
+  String? _globalSlsUrl;
+  String? _globalSlsToken;
+
   bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadGlobals();
+  }
+
+  Future<void> _loadGlobals() async {
+    final url = await widget.db.getMeta('slsBaseUrl');
+    final token = await widget.db.getMeta('slsToken');
+    if (!mounted) return;
+    setState(() {
+      _globalSlsUrl = url;
+      _globalSlsToken = token;
+    });
+  }
 
   @override
   void dispose() {
     _haBaseUrl.dispose();
     _haAccessToken.dispose();
     _haTempEntityId.dispose();
+    _slsBaseUrl.dispose();
+    _slsToken.dispose();
+    _slsTempDev.dispose();
     super.dispose();
   }
 
@@ -45,16 +82,38 @@ class _AquariumHaSettingsScreenState extends State<AquariumHaSettingsScreen> {
     return v.isEmpty ? null : v;
   }
 
+  Future<void> _pickTempDevice() async {
+    final url = SlsService.effective(_slsBaseUrl.text, _globalSlsUrl);
+    final token = SlsService.effective(_slsToken.text, _globalSlsToken);
+    if (url == null || token == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Сначала укажите адрес шлюза и токен '
+              '(здесь или в общих настройках умного дома)'),
+        ),
+      );
+      return;
+    }
+    final picked = await pickSlsDevice(context, baseUrl: url, token: token);
+    if (picked != null && mounted) {
+      setState(() => _slsTempDev.text = picked);
+    }
+  }
+
   Future<void> _save() async {
     if (_isSaving) return;
     setState(() => _isSaving = true);
     try {
-      // Пишем только HA-поля. Остальные данные аквариума не трогаем.
-      await widget.db.updateAquariumHa(
+      // Пишем настройки обоих бэкендов: скрытые поля не теряются.
+      await widget.db.updateAquariumSmart(
         widget.aquarium.id,
+        smartBackend: _backend,
         haBaseUrl: _emptyToNull(_haBaseUrl),
         haAccessToken: _emptyToNull(_haAccessToken),
         haTempEntityId: _emptyToNull(_haTempEntityId),
+        slsBaseUrl: _emptyToNull(_slsBaseUrl),
+        slsToken: _emptyToNull(_slsToken),
+        slsTempDev: _emptyToNull(_slsTempDev),
       );
 
       if (mounted) {
@@ -102,7 +161,7 @@ class _AquariumHaSettingsScreenState extends State<AquariumHaSettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('HA: ${widget.aquarium.name}'),
+        title: Text('Умный дом: ${widget.aquarium.name}'),
         actions: [
           if (_isSaving)
             const Padding(
@@ -128,48 +187,117 @@ class _AquariumHaSettingsScreenState extends State<AquariumHaSettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Пустые поля подключения = общий сервер из настроек приложения. '
-              'Заполняйте, только если этот аквариум на другом сервере.',
-              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            // Выбор бэкенда: поля неактивного скрываются.
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'ha', label: Text('Home Assistant')),
+                ButtonSegment(value: 'sls', label: Text('SLS')),
+                ButtonSegment(value: 'off', label: Text('Выкл')),
+              ],
+              selected: {_backend},
+              onSelectionChanged: (s) => setState(() => _backend = s.first),
             ),
             const SizedBox(height: 16),
 
-            _section(cs, Icons.home_work, 'Подключение'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _haBaseUrl,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                labelText: 'URL сервера (переопределение)',
-                hintText: 'http://192.168.1.50:8123',
-                border: OutlineInputBorder(),
-                isDense: true,
+            if (_backend == 'off')
+              Text(
+                'Умный дом для этого аквариума выключен: температура '
+                'и свет с плиток не опрашиваются. Настройки обоих '
+                'бэкендов сохранены и вернутся при переключении.',
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
               ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _haAccessToken,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Access Token (переопределение)',
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-            ),
-            const SizedBox(height: 24),
 
-            _section(cs, Icons.thermostat, 'Датчики'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _haTempEntityId,
-              decoration: const InputDecoration(
-                labelText: 'Entity ID датчика температуры',
-                hintText: 'sensor.aquarium_temperature',
-                border: OutlineInputBorder(),
-                isDense: true,
+            if (_backend == 'ha') ...[
+              Text(
+                'Пустые поля подключения = общий сервер из настроек '
+                'приложения. Заполняйте, только если этот аквариум '
+                'на другом сервере.',
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
               ),
-            ),
+              const SizedBox(height: 16),
+              _section(cs, Icons.home_work, 'Подключение'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _haBaseUrl,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'URL сервера (переопределение)',
+                  hintText: 'http://192.168.1.50:8123',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _haAccessToken,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Access Token (переопределение)',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 24),
+              _section(cs, Icons.thermostat, 'Датчики'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _haTempEntityId,
+                decoration: const InputDecoration(
+                  labelText: 'Entity ID датчика температуры',
+                  hintText: 'sensor.aquarium_temperature',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+            ],
+
+            if (_backend == 'sls') ...[
+              Text(
+                'Пустые поля подключения = общий шлюз из настроек '
+                'приложения. Токен создаётся на шлюзе в Settings → Users.',
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: 16),
+              _section(cs, Icons.router, 'Подключение к шлюзу'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _slsBaseUrl,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'Адрес шлюза (переопределение)',
+                  hintText: 'http://192.168.1.60',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _slsToken,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Токен (переопределение)',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 24),
+              _section(cs, Icons.thermostat, 'Датчики'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _slsTempDev,
+                decoration: InputDecoration(
+                  labelText: 'Адрес датчика температуры',
+                  hintText: '0x00124b00...',
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                  suffixIcon: IconButton(
+                    onPressed: _pickTempDevice,
+                    tooltip: 'Выбрать из списка устройств',
+                    icon: Icon(Icons.list, color: cs.primary),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

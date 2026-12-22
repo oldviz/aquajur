@@ -12,10 +12,18 @@ class Aquariums extends Table {
   RealColumn get substrateHeightCm => real().withDefault(const Constant(0.0))();
   RealColumn get substrateDisplacementFactor => real().withDefault(const Constant(0.25))();
 
+  /// Бэкенд умного дома аквариума: 'ha' | 'sls' | 'off'.
+  TextColumn get smartBackend => text().withDefault(const Constant('ha'))();
+
   // Home Assistant (переопределение глобальных настроек; пусто = общий сервер)
   TextColumn get haBaseUrl => text().nullable()();
   TextColumn get haAccessToken => text().nullable()();
   TextColumn get haTempEntityId => text().nullable()();
+
+  // SLS-шлюз (переопределение глобальных настроек; пусто = общий шлюз)
+  TextColumn get slsBaseUrl => text().nullable()();
+  TextColumn get slsToken => text().nullable()();
+  TextColumn get slsTempDev => text().nullable()();
 
   DateTimeColumn get launchDate => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime()();
@@ -37,6 +45,9 @@ class AquariumLights extends Table {
   /// Entity ID выключателя/реле света в Home Assistant
   /// (например: switch.aquarium_light). Пусто = свет не управляется.
   TextColumn get haSwitchEntityId => text().nullable()();
+
+  /// Адрес устройства света в SLS-шлюзе (ieee/nwk/FriendlyName).
+  TextColumn get slsDev => text().nullable()();
 
   DateTimeColumn get updatedAt => dateTime()();
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();

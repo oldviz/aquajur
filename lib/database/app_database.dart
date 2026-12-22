@@ -54,8 +54,9 @@ class AppDatabase extends _$AppDatabase {
   ///      старым записям присваивается обобщённая по направлению.
   /// 19 — запасы (Supplies): корма/тесты/лекарства со сроками годности.
   /// 20 — ёмкость упаковки запасов (packageSize/packageUnit).
+  /// 21 — бэкенд умного дома (HA/SLS) и поля SLS у аквариумов/светильников.
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   /// Имя единого теста pH. Должно совпадать с Catalog.
   static const String phTypeName = 'pH: Кислотность';
@@ -208,6 +209,32 @@ class AppDatabase extends _$AppDatabase {
             }
             if (!names.contains('package_unit')) {
               await m.addColumn(supplies, supplies.packageUnit);
+            }
+          }
+
+          if (from < 21) {
+            // Как и выше: при создании таблиц с нуля колонки уже есть.
+            final aqCols =
+                await customSelect("PRAGMA table_info('aquariums')").get();
+            final aqNames = aqCols.map((r) => r.data['name']).toSet();
+            if (!aqNames.contains('smart_backend')) {
+              await m.addColumn(aquariums, aquariums.smartBackend);
+            }
+            if (!aqNames.contains('sls_base_url')) {
+              await m.addColumn(aquariums, aquariums.slsBaseUrl);
+            }
+            if (!aqNames.contains('sls_token')) {
+              await m.addColumn(aquariums, aquariums.slsToken);
+            }
+            if (!aqNames.contains('sls_temp_dev')) {
+              await m.addColumn(aquariums, aquariums.slsTempDev);
+            }
+            final lightCols =
+                await customSelect("PRAGMA table_info('aquarium_lights')")
+                    .get();
+            final lightNames = lightCols.map((r) => r.data['name']).toSet();
+            if (!lightNames.contains('sls_dev')) {
+              await m.addColumn(aquariumLights, aquariumLights.slsDev);
             }
           }
         },

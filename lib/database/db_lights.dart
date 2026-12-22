@@ -67,5 +67,13 @@ extension LightsRepo on AppDatabase {
     updatedAt: Value(DateTime.now()),
   ));
 
+  /// Обновляет только адрес устройства света в SLS-шлюзе.
+  Future<void> updateLightSlsDev(String lightId, String? dev) =>
+      (update(aquariumLights)..where((t) => t.id.equals(lightId)))
+          .write(AquariumLightsCompanion(
+    slsDev: Value(dev),
+    updatedAt: Value(DateTime.now()),
+  ));
+
   Future<void> removeLight(String id) => softDeleteLight(id);
 }

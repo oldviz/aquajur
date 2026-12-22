@@ -848,7 +848,7 @@ class _AquariumFormScreenState extends State<AquariumFormScreen> {
                 const SizedBox(height: 8),
                 _navButton(
                   icon: Icons.home_work,
-                  label: 'Настройки Home Assistant',
+                  label: 'Настройки умного дома',
                   onPressed: _openHaSettings,
                   colorScheme: colorScheme,
                 ),

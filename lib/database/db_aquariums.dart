@@ -167,19 +167,27 @@ extension AquariumsRepo on AppDatabase {
     );
   }
 
-  /// Обновляет ТОЛЬКО поля Home Assistant.
-  /// Используется экраном настроек HA.
-  Future<void> updateAquariumHa(
+  /// Обновляет ТОЛЬКО настройки умного дома (бэкенд + поля HA и SLS).
+  /// Поля неактивного бэкенда сохраняются — переключение не теряет данные.
+  Future<void> updateAquariumSmart(
     String id, {
+    required String smartBackend,
     String? haBaseUrl,
     String? haAccessToken,
     String? haTempEntityId,
+    String? slsBaseUrl,
+    String? slsToken,
+    String? slsTempDev,
   }) {
     return (update(aquariums)..where((t) => t.id.equals(id))).write(
       AquariumsCompanion(
+        smartBackend: Value(smartBackend),
         haBaseUrl: Value(haBaseUrl),
         haAccessToken: Value(haAccessToken),
         haTempEntityId: Value(haTempEntityId),
+        slsBaseUrl: Value(slsBaseUrl),
+        slsToken: Value(slsToken),
+        slsTempDev: Value(slsTempDev),
         updatedAt: Value(DateTime.now()),
       ),
     );

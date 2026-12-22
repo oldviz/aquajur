@@ -75,6 +75,14 @@ class $AquariumsTable extends Aquariums
           type: DriftSqlType.double,
           requiredDuringInsert: false,
           defaultValue: const Constant(0.25));
+  static const VerificationMeta _smartBackendMeta =
+      const VerificationMeta('smartBackend');
+  @override
+  late final GeneratedColumn<String> smartBackend = GeneratedColumn<String>(
+      'smart_backend', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('ha'));
   static const VerificationMeta _haBaseUrlMeta =
       const VerificationMeta('haBaseUrl');
   @override
@@ -92,6 +100,24 @@ class $AquariumsTable extends Aquariums
   @override
   late final GeneratedColumn<String> haTempEntityId = GeneratedColumn<String>(
       'ha_temp_entity_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _slsBaseUrlMeta =
+      const VerificationMeta('slsBaseUrl');
+  @override
+  late final GeneratedColumn<String> slsBaseUrl = GeneratedColumn<String>(
+      'sls_base_url', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _slsTokenMeta =
+      const VerificationMeta('slsToken');
+  @override
+  late final GeneratedColumn<String> slsToken = GeneratedColumn<String>(
+      'sls_token', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _slsTempDevMeta =
+      const VerificationMeta('slsTempDev');
+  @override
+  late final GeneratedColumn<String> slsTempDev = GeneratedColumn<String>(
+      'sls_temp_dev', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _launchDateMeta =
       const VerificationMeta('launchDate');
@@ -133,9 +159,13 @@ class $AquariumsTable extends Aquariums
         airGapCm,
         substrateHeightCm,
         substrateDisplacementFactor,
+        smartBackend,
         haBaseUrl,
         haAccessToken,
         haTempEntityId,
+        slsBaseUrl,
+        slsToken,
+        slsTempDev,
         launchDate,
         createdAt,
         updatedAt,
@@ -209,6 +239,12 @@ class $AquariumsTable extends Aquariums
               data['substrate_displacement_factor']!,
               _substrateDisplacementFactorMeta));
     }
+    if (data.containsKey('smart_backend')) {
+      context.handle(
+          _smartBackendMeta,
+          smartBackend.isAcceptableOrUnknown(
+              data['smart_backend']!, _smartBackendMeta));
+    }
     if (data.containsKey('ha_base_url')) {
       context.handle(
           _haBaseUrlMeta,
@@ -226,6 +262,22 @@ class $AquariumsTable extends Aquariums
           _haTempEntityIdMeta,
           haTempEntityId.isAcceptableOrUnknown(
               data['ha_temp_entity_id']!, _haTempEntityIdMeta));
+    }
+    if (data.containsKey('sls_base_url')) {
+      context.handle(
+          _slsBaseUrlMeta,
+          slsBaseUrl.isAcceptableOrUnknown(
+              data['sls_base_url']!, _slsBaseUrlMeta));
+    }
+    if (data.containsKey('sls_token')) {
+      context.handle(_slsTokenMeta,
+          slsToken.isAcceptableOrUnknown(data['sls_token']!, _slsTokenMeta));
+    }
+    if (data.containsKey('sls_temp_dev')) {
+      context.handle(
+          _slsTempDevMeta,
+          slsTempDev.isAcceptableOrUnknown(
+              data['sls_temp_dev']!, _slsTempDevMeta));
     }
     if (data.containsKey('launch_date')) {
       context.handle(
@@ -279,12 +331,20 @@ class $AquariumsTable extends Aquariums
       substrateDisplacementFactor: attachedDatabase.typeMapping.read(
           DriftSqlType.double,
           data['${effectivePrefix}substrate_displacement_factor'])!,
+      smartBackend: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}smart_backend'])!,
       haBaseUrl: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}ha_base_url']),
       haAccessToken: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}ha_access_token']),
       haTempEntityId: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}ha_temp_entity_id']),
+      slsBaseUrl: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sls_base_url']),
+      slsToken: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sls_token']),
+      slsTempDev: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sls_temp_dev']),
       launchDate: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}launch_date']),
       createdAt: attachedDatabase.typeMapping
@@ -313,9 +373,15 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
   final double airGapCm;
   final double substrateHeightCm;
   final double substrateDisplacementFactor;
+
+  /// Бэкенд умного дома аквариума: 'ha' | 'sls' | 'off'.
+  final String smartBackend;
   final String? haBaseUrl;
   final String? haAccessToken;
   final String? haTempEntityId;
+  final String? slsBaseUrl;
+  final String? slsToken;
+  final String? slsTempDev;
   final DateTime? launchDate;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -331,9 +397,13 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
       required this.airGapCm,
       required this.substrateHeightCm,
       required this.substrateDisplacementFactor,
+      required this.smartBackend,
       this.haBaseUrl,
       this.haAccessToken,
       this.haTempEntityId,
+      this.slsBaseUrl,
+      this.slsToken,
+      this.slsTempDev,
       this.launchDate,
       required this.createdAt,
       required this.updatedAt,
@@ -352,6 +422,7 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
     map['substrate_height_cm'] = Variable<double>(substrateHeightCm);
     map['substrate_displacement_factor'] =
         Variable<double>(substrateDisplacementFactor);
+    map['smart_backend'] = Variable<String>(smartBackend);
     if (!nullToAbsent || haBaseUrl != null) {
       map['ha_base_url'] = Variable<String>(haBaseUrl);
     }
@@ -360,6 +431,15 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
     }
     if (!nullToAbsent || haTempEntityId != null) {
       map['ha_temp_entity_id'] = Variable<String>(haTempEntityId);
+    }
+    if (!nullToAbsent || slsBaseUrl != null) {
+      map['sls_base_url'] = Variable<String>(slsBaseUrl);
+    }
+    if (!nullToAbsent || slsToken != null) {
+      map['sls_token'] = Variable<String>(slsToken);
+    }
+    if (!nullToAbsent || slsTempDev != null) {
+      map['sls_temp_dev'] = Variable<String>(slsTempDev);
     }
     if (!nullToAbsent || launchDate != null) {
       map['launch_date'] = Variable<DateTime>(launchDate);
@@ -382,6 +462,7 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
       airGapCm: Value(airGapCm),
       substrateHeightCm: Value(substrateHeightCm),
       substrateDisplacementFactor: Value(substrateDisplacementFactor),
+      smartBackend: Value(smartBackend),
       haBaseUrl: haBaseUrl == null && nullToAbsent
           ? const Value.absent()
           : Value(haBaseUrl),
@@ -391,6 +472,15 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
       haTempEntityId: haTempEntityId == null && nullToAbsent
           ? const Value.absent()
           : Value(haTempEntityId),
+      slsBaseUrl: slsBaseUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(slsBaseUrl),
+      slsToken: slsToken == null && nullToAbsent
+          ? const Value.absent()
+          : Value(slsToken),
+      slsTempDev: slsTempDev == null && nullToAbsent
+          ? const Value.absent()
+          : Value(slsTempDev),
       launchDate: launchDate == null && nullToAbsent
           ? const Value.absent()
           : Value(launchDate),
@@ -415,9 +505,13 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
       substrateHeightCm: serializer.fromJson<double>(json['substrateHeightCm']),
       substrateDisplacementFactor:
           serializer.fromJson<double>(json['substrateDisplacementFactor']),
+      smartBackend: serializer.fromJson<String>(json['smartBackend']),
       haBaseUrl: serializer.fromJson<String?>(json['haBaseUrl']),
       haAccessToken: serializer.fromJson<String?>(json['haAccessToken']),
       haTempEntityId: serializer.fromJson<String?>(json['haTempEntityId']),
+      slsBaseUrl: serializer.fromJson<String?>(json['slsBaseUrl']),
+      slsToken: serializer.fromJson<String?>(json['slsToken']),
+      slsTempDev: serializer.fromJson<String?>(json['slsTempDev']),
       launchDate: serializer.fromJson<DateTime?>(json['launchDate']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -439,9 +533,13 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
       'substrateHeightCm': serializer.toJson<double>(substrateHeightCm),
       'substrateDisplacementFactor':
           serializer.toJson<double>(substrateDisplacementFactor),
+      'smartBackend': serializer.toJson<String>(smartBackend),
       'haBaseUrl': serializer.toJson<String?>(haBaseUrl),
       'haAccessToken': serializer.toJson<String?>(haAccessToken),
       'haTempEntityId': serializer.toJson<String?>(haTempEntityId),
+      'slsBaseUrl': serializer.toJson<String?>(slsBaseUrl),
+      'slsToken': serializer.toJson<String?>(slsToken),
+      'slsTempDev': serializer.toJson<String?>(slsTempDev),
       'launchDate': serializer.toJson<DateTime?>(launchDate),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -460,9 +558,13 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
           double? airGapCm,
           double? substrateHeightCm,
           double? substrateDisplacementFactor,
+          String? smartBackend,
           Value<String?> haBaseUrl = const Value.absent(),
           Value<String?> haAccessToken = const Value.absent(),
           Value<String?> haTempEntityId = const Value.absent(),
+          Value<String?> slsBaseUrl = const Value.absent(),
+          Value<String?> slsToken = const Value.absent(),
+          Value<String?> slsTempDev = const Value.absent(),
           Value<DateTime?> launchDate = const Value.absent(),
           DateTime? createdAt,
           DateTime? updatedAt,
@@ -479,11 +581,15 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
         substrateHeightCm: substrateHeightCm ?? this.substrateHeightCm,
         substrateDisplacementFactor:
             substrateDisplacementFactor ?? this.substrateDisplacementFactor,
+        smartBackend: smartBackend ?? this.smartBackend,
         haBaseUrl: haBaseUrl.present ? haBaseUrl.value : this.haBaseUrl,
         haAccessToken:
             haAccessToken.present ? haAccessToken.value : this.haAccessToken,
         haTempEntityId:
             haTempEntityId.present ? haTempEntityId.value : this.haTempEntityId,
+        slsBaseUrl: slsBaseUrl.present ? slsBaseUrl.value : this.slsBaseUrl,
+        slsToken: slsToken.present ? slsToken.value : this.slsToken,
+        slsTempDev: slsTempDev.present ? slsTempDev.value : this.slsTempDev,
         launchDate: launchDate.present ? launchDate.value : this.launchDate,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
@@ -507,6 +613,9 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
       substrateDisplacementFactor: data.substrateDisplacementFactor.present
           ? data.substrateDisplacementFactor.value
           : this.substrateDisplacementFactor,
+      smartBackend: data.smartBackend.present
+          ? data.smartBackend.value
+          : this.smartBackend,
       haBaseUrl: data.haBaseUrl.present ? data.haBaseUrl.value : this.haBaseUrl,
       haAccessToken: data.haAccessToken.present
           ? data.haAccessToken.value
@@ -514,6 +623,11 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
       haTempEntityId: data.haTempEntityId.present
           ? data.haTempEntityId.value
           : this.haTempEntityId,
+      slsBaseUrl:
+          data.slsBaseUrl.present ? data.slsBaseUrl.value : this.slsBaseUrl,
+      slsToken: data.slsToken.present ? data.slsToken.value : this.slsToken,
+      slsTempDev:
+          data.slsTempDev.present ? data.slsTempDev.value : this.slsTempDev,
       launchDate:
           data.launchDate.present ? data.launchDate.value : this.launchDate,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
@@ -535,9 +649,13 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
           ..write('airGapCm: $airGapCm, ')
           ..write('substrateHeightCm: $substrateHeightCm, ')
           ..write('substrateDisplacementFactor: $substrateDisplacementFactor, ')
+          ..write('smartBackend: $smartBackend, ')
           ..write('haBaseUrl: $haBaseUrl, ')
           ..write('haAccessToken: $haAccessToken, ')
           ..write('haTempEntityId: $haTempEntityId, ')
+          ..write('slsBaseUrl: $slsBaseUrl, ')
+          ..write('slsToken: $slsToken, ')
+          ..write('slsTempDev: $slsTempDev, ')
           ..write('launchDate: $launchDate, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -547,24 +665,29 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
   }
 
   @override
-  int get hashCode => Object.hash(
-      id,
-      name,
-      volume,
-      lengthCm,
-      widthCm,
-      heightCm,
-      glassThicknessMm,
-      airGapCm,
-      substrateHeightCm,
-      substrateDisplacementFactor,
-      haBaseUrl,
-      haAccessToken,
-      haTempEntityId,
-      launchDate,
-      createdAt,
-      updatedAt,
-      deleted);
+  int get hashCode => Object.hashAll([
+        id,
+        name,
+        volume,
+        lengthCm,
+        widthCm,
+        heightCm,
+        glassThicknessMm,
+        airGapCm,
+        substrateHeightCm,
+        substrateDisplacementFactor,
+        smartBackend,
+        haBaseUrl,
+        haAccessToken,
+        haTempEntityId,
+        slsBaseUrl,
+        slsToken,
+        slsTempDev,
+        launchDate,
+        createdAt,
+        updatedAt,
+        deleted
+      ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -580,9 +703,13 @@ class Aquarium extends DataClass implements Insertable<Aquarium> {
           other.substrateHeightCm == this.substrateHeightCm &&
           other.substrateDisplacementFactor ==
               this.substrateDisplacementFactor &&
+          other.smartBackend == this.smartBackend &&
           other.haBaseUrl == this.haBaseUrl &&
           other.haAccessToken == this.haAccessToken &&
           other.haTempEntityId == this.haTempEntityId &&
+          other.slsBaseUrl == this.slsBaseUrl &&
+          other.slsToken == this.slsToken &&
+          other.slsTempDev == this.slsTempDev &&
           other.launchDate == this.launchDate &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -600,9 +727,13 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
   final Value<double> airGapCm;
   final Value<double> substrateHeightCm;
   final Value<double> substrateDisplacementFactor;
+  final Value<String> smartBackend;
   final Value<String?> haBaseUrl;
   final Value<String?> haAccessToken;
   final Value<String?> haTempEntityId;
+  final Value<String?> slsBaseUrl;
+  final Value<String?> slsToken;
+  final Value<String?> slsTempDev;
   final Value<DateTime?> launchDate;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -619,9 +750,13 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
     this.airGapCm = const Value.absent(),
     this.substrateHeightCm = const Value.absent(),
     this.substrateDisplacementFactor = const Value.absent(),
+    this.smartBackend = const Value.absent(),
     this.haBaseUrl = const Value.absent(),
     this.haAccessToken = const Value.absent(),
     this.haTempEntityId = const Value.absent(),
+    this.slsBaseUrl = const Value.absent(),
+    this.slsToken = const Value.absent(),
+    this.slsTempDev = const Value.absent(),
     this.launchDate = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -639,9 +774,13 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
     this.airGapCm = const Value.absent(),
     this.substrateHeightCm = const Value.absent(),
     this.substrateDisplacementFactor = const Value.absent(),
+    this.smartBackend = const Value.absent(),
     this.haBaseUrl = const Value.absent(),
     this.haAccessToken = const Value.absent(),
     this.haTempEntityId = const Value.absent(),
+    this.slsBaseUrl = const Value.absent(),
+    this.slsToken = const Value.absent(),
+    this.slsTempDev = const Value.absent(),
     this.launchDate = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -666,9 +805,13 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
     Expression<double>? airGapCm,
     Expression<double>? substrateHeightCm,
     Expression<double>? substrateDisplacementFactor,
+    Expression<String>? smartBackend,
     Expression<String>? haBaseUrl,
     Expression<String>? haAccessToken,
     Expression<String>? haTempEntityId,
+    Expression<String>? slsBaseUrl,
+    Expression<String>? slsToken,
+    Expression<String>? slsTempDev,
     Expression<DateTime>? launchDate,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -687,9 +830,13 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
       if (substrateHeightCm != null) 'substrate_height_cm': substrateHeightCm,
       if (substrateDisplacementFactor != null)
         'substrate_displacement_factor': substrateDisplacementFactor,
+      if (smartBackend != null) 'smart_backend': smartBackend,
       if (haBaseUrl != null) 'ha_base_url': haBaseUrl,
       if (haAccessToken != null) 'ha_access_token': haAccessToken,
       if (haTempEntityId != null) 'ha_temp_entity_id': haTempEntityId,
+      if (slsBaseUrl != null) 'sls_base_url': slsBaseUrl,
+      if (slsToken != null) 'sls_token': slsToken,
+      if (slsTempDev != null) 'sls_temp_dev': slsTempDev,
       if (launchDate != null) 'launch_date': launchDate,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -709,9 +856,13 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
       Value<double>? airGapCm,
       Value<double>? substrateHeightCm,
       Value<double>? substrateDisplacementFactor,
+      Value<String>? smartBackend,
       Value<String?>? haBaseUrl,
       Value<String?>? haAccessToken,
       Value<String?>? haTempEntityId,
+      Value<String?>? slsBaseUrl,
+      Value<String?>? slsToken,
+      Value<String?>? slsTempDev,
       Value<DateTime?>? launchDate,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
@@ -729,9 +880,13 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
       substrateHeightCm: substrateHeightCm ?? this.substrateHeightCm,
       substrateDisplacementFactor:
           substrateDisplacementFactor ?? this.substrateDisplacementFactor,
+      smartBackend: smartBackend ?? this.smartBackend,
       haBaseUrl: haBaseUrl ?? this.haBaseUrl,
       haAccessToken: haAccessToken ?? this.haAccessToken,
       haTempEntityId: haTempEntityId ?? this.haTempEntityId,
+      slsBaseUrl: slsBaseUrl ?? this.slsBaseUrl,
+      slsToken: slsToken ?? this.slsToken,
+      slsTempDev: slsTempDev ?? this.slsTempDev,
       launchDate: launchDate ?? this.launchDate,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -774,6 +929,9 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
       map['substrate_displacement_factor'] =
           Variable<double>(substrateDisplacementFactor.value);
     }
+    if (smartBackend.present) {
+      map['smart_backend'] = Variable<String>(smartBackend.value);
+    }
     if (haBaseUrl.present) {
       map['ha_base_url'] = Variable<String>(haBaseUrl.value);
     }
@@ -782,6 +940,15 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
     }
     if (haTempEntityId.present) {
       map['ha_temp_entity_id'] = Variable<String>(haTempEntityId.value);
+    }
+    if (slsBaseUrl.present) {
+      map['sls_base_url'] = Variable<String>(slsBaseUrl.value);
+    }
+    if (slsToken.present) {
+      map['sls_token'] = Variable<String>(slsToken.value);
+    }
+    if (slsTempDev.present) {
+      map['sls_temp_dev'] = Variable<String>(slsTempDev.value);
     }
     if (launchDate.present) {
       map['launch_date'] = Variable<DateTime>(launchDate.value);
@@ -814,9 +981,13 @@ class AquariumsCompanion extends UpdateCompanion<Aquarium> {
           ..write('airGapCm: $airGapCm, ')
           ..write('substrateHeightCm: $substrateHeightCm, ')
           ..write('substrateDisplacementFactor: $substrateDisplacementFactor, ')
+          ..write('smartBackend: $smartBackend, ')
           ..write('haBaseUrl: $haBaseUrl, ')
           ..write('haAccessToken: $haAccessToken, ')
           ..write('haTempEntityId: $haTempEntityId, ')
+          ..write('slsBaseUrl: $slsBaseUrl, ')
+          ..write('slsToken: $slsToken, ')
+          ..write('slsTempDev: $slsTempDev, ')
           ..write('launchDate: $launchDate, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -876,6 +1047,11 @@ class $AquariumLightsTable extends AquariumLights
   late final GeneratedColumn<String> haSwitchEntityId = GeneratedColumn<String>(
       'ha_switch_entity_id', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _slsDevMeta = const VerificationMeta('slsDev');
+  @override
+  late final GeneratedColumn<String> slsDev = GeneratedColumn<String>(
+      'sls_dev', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _updatedAtMeta =
       const VerificationMeta('updatedAt');
   @override
@@ -901,6 +1077,7 @@ class $AquariumLightsTable extends AquariumLights
         startTime,
         endTime,
         haSwitchEntityId,
+        slsDev,
         updatedAt,
         deleted
       ];
@@ -957,6 +1134,10 @@ class $AquariumLightsTable extends AquariumLights
           haSwitchEntityId.isAcceptableOrUnknown(
               data['ha_switch_entity_id']!, _haSwitchEntityIdMeta));
     }
+    if (data.containsKey('sls_dev')) {
+      context.handle(_slsDevMeta,
+          slsDev.isAcceptableOrUnknown(data['sls_dev']!, _slsDevMeta));
+    }
     if (data.containsKey('updated_at')) {
       context.handle(_updatedAtMeta,
           updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
@@ -990,6 +1171,8 @@ class $AquariumLightsTable extends AquariumLights
           .read(DriftSqlType.string, data['${effectivePrefix}end_time'])!,
       haSwitchEntityId: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}ha_switch_entity_id']),
+      slsDev: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sls_dev']),
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
       deleted: attachedDatabase.typeMapping
@@ -1014,6 +1197,9 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
   /// Entity ID выключателя/реле света в Home Assistant
   /// (например: switch.aquarium_light). Пусто = свет не управляется.
   final String? haSwitchEntityId;
+
+  /// Адрес устройства света в SLS-шлюзе (ieee/nwk/FriendlyName).
+  final String? slsDev;
   final DateTime updatedAt;
   final bool deleted;
   const AquariumLight(
@@ -1024,6 +1210,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
       required this.startTime,
       required this.endTime,
       this.haSwitchEntityId,
+      this.slsDev,
       required this.updatedAt,
       required this.deleted});
   @override
@@ -1037,6 +1224,9 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
     map['end_time'] = Variable<String>(endTime);
     if (!nullToAbsent || haSwitchEntityId != null) {
       map['ha_switch_entity_id'] = Variable<String>(haSwitchEntityId);
+    }
+    if (!nullToAbsent || slsDev != null) {
+      map['sls_dev'] = Variable<String>(slsDev);
     }
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['deleted'] = Variable<bool>(deleted);
@@ -1054,6 +1244,8 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
       haSwitchEntityId: haSwitchEntityId == null && nullToAbsent
           ? const Value.absent()
           : Value(haSwitchEntityId),
+      slsDev:
+          slsDev == null && nullToAbsent ? const Value.absent() : Value(slsDev),
       updatedAt: Value(updatedAt),
       deleted: Value(deleted),
     );
@@ -1070,6 +1262,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
       startTime: serializer.fromJson<String>(json['startTime']),
       endTime: serializer.fromJson<String>(json['endTime']),
       haSwitchEntityId: serializer.fromJson<String?>(json['haSwitchEntityId']),
+      slsDev: serializer.fromJson<String?>(json['slsDev']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deleted: serializer.fromJson<bool>(json['deleted']),
     );
@@ -1085,6 +1278,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
       'startTime': serializer.toJson<String>(startTime),
       'endTime': serializer.toJson<String>(endTime),
       'haSwitchEntityId': serializer.toJson<String?>(haSwitchEntityId),
+      'slsDev': serializer.toJson<String?>(slsDev),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deleted': serializer.toJson<bool>(deleted),
     };
@@ -1098,6 +1292,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
           String? startTime,
           String? endTime,
           Value<String?> haSwitchEntityId = const Value.absent(),
+          Value<String?> slsDev = const Value.absent(),
           DateTime? updatedAt,
           bool? deleted}) =>
       AquariumLight(
@@ -1110,6 +1305,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
         haSwitchEntityId: haSwitchEntityId.present
             ? haSwitchEntityId.value
             : this.haSwitchEntityId,
+        slsDev: slsDev.present ? slsDev.value : this.slsDev,
         updatedAt: updatedAt ?? this.updatedAt,
         deleted: deleted ?? this.deleted,
       );
@@ -1125,6 +1321,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
       haSwitchEntityId: data.haSwitchEntityId.present
           ? data.haSwitchEntityId.value
           : this.haSwitchEntityId,
+      slsDev: data.slsDev.present ? data.slsDev.value : this.slsDev,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
     );
@@ -1140,6 +1337,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
           ..write('haSwitchEntityId: $haSwitchEntityId, ')
+          ..write('slsDev: $slsDev, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted')
           ..write(')'))
@@ -1148,7 +1346,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
 
   @override
   int get hashCode => Object.hash(id, aquariumId, lightType, powerW, startTime,
-      endTime, haSwitchEntityId, updatedAt, deleted);
+      endTime, haSwitchEntityId, slsDev, updatedAt, deleted);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1160,6 +1358,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
           other.startTime == this.startTime &&
           other.endTime == this.endTime &&
           other.haSwitchEntityId == this.haSwitchEntityId &&
+          other.slsDev == this.slsDev &&
           other.updatedAt == this.updatedAt &&
           other.deleted == this.deleted);
 }
@@ -1172,6 +1371,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
   final Value<String> startTime;
   final Value<String> endTime;
   final Value<String?> haSwitchEntityId;
+  final Value<String?> slsDev;
   final Value<DateTime> updatedAt;
   final Value<bool> deleted;
   final Value<int> rowid;
@@ -1183,6 +1383,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
     this.startTime = const Value.absent(),
     this.endTime = const Value.absent(),
     this.haSwitchEntityId = const Value.absent(),
+    this.slsDev = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deleted = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1195,6 +1396,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
     required String startTime,
     required String endTime,
     this.haSwitchEntityId = const Value.absent(),
+    this.slsDev = const Value.absent(),
     required DateTime updatedAt,
     this.deleted = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1213,6 +1415,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
     Expression<String>? startTime,
     Expression<String>? endTime,
     Expression<String>? haSwitchEntityId,
+    Expression<String>? slsDev,
     Expression<DateTime>? updatedAt,
     Expression<bool>? deleted,
     Expression<int>? rowid,
@@ -1225,6 +1428,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
       if (startTime != null) 'start_time': startTime,
       if (endTime != null) 'end_time': endTime,
       if (haSwitchEntityId != null) 'ha_switch_entity_id': haSwitchEntityId,
+      if (slsDev != null) 'sls_dev': slsDev,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deleted != null) 'deleted': deleted,
       if (rowid != null) 'rowid': rowid,
@@ -1239,6 +1443,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
       Value<String>? startTime,
       Value<String>? endTime,
       Value<String?>? haSwitchEntityId,
+      Value<String?>? slsDev,
       Value<DateTime>? updatedAt,
       Value<bool>? deleted,
       Value<int>? rowid}) {
@@ -1250,6 +1455,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
       haSwitchEntityId: haSwitchEntityId ?? this.haSwitchEntityId,
+      slsDev: slsDev ?? this.slsDev,
       updatedAt: updatedAt ?? this.updatedAt,
       deleted: deleted ?? this.deleted,
       rowid: rowid ?? this.rowid,
@@ -1280,6 +1486,9 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
     if (haSwitchEntityId.present) {
       map['ha_switch_entity_id'] = Variable<String>(haSwitchEntityId.value);
     }
+    if (slsDev.present) {
+      map['sls_dev'] = Variable<String>(slsDev.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -1302,6 +1511,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
           ..write('haSwitchEntityId: $haSwitchEntityId, ')
+          ..write('slsDev: $slsDev, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
           ..write('rowid: $rowid')
@@ -5474,9 +5684,13 @@ typedef $$AquariumsTableCreateCompanionBuilder = AquariumsCompanion Function({
   Value<double> airGapCm,
   Value<double> substrateHeightCm,
   Value<double> substrateDisplacementFactor,
+  Value<String> smartBackend,
   Value<String?> haBaseUrl,
   Value<String?> haAccessToken,
   Value<String?> haTempEntityId,
+  Value<String?> slsBaseUrl,
+  Value<String?> slsToken,
+  Value<String?> slsTempDev,
   Value<DateTime?> launchDate,
   required DateTime createdAt,
   required DateTime updatedAt,
@@ -5494,9 +5708,13 @@ typedef $$AquariumsTableUpdateCompanionBuilder = AquariumsCompanion Function({
   Value<double> airGapCm,
   Value<double> substrateHeightCm,
   Value<double> substrateDisplacementFactor,
+  Value<String> smartBackend,
   Value<String?> haBaseUrl,
   Value<String?> haAccessToken,
   Value<String?> haTempEntityId,
+  Value<String?> slsBaseUrl,
+  Value<String?> slsToken,
+  Value<String?> slsTempDev,
   Value<DateTime?> launchDate,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -5641,6 +5859,9 @@ class $$AquariumsTableFilterComposer
       column: $table.substrateDisplacementFactor,
       builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<String> get smartBackend => $composableBuilder(
+      column: $table.smartBackend, builder: (column) => ColumnFilters(column));
+
   ColumnFilters<String> get haBaseUrl => $composableBuilder(
       column: $table.haBaseUrl, builder: (column) => ColumnFilters(column));
 
@@ -5650,6 +5871,15 @@ class $$AquariumsTableFilterComposer
   ColumnFilters<String> get haTempEntityId => $composableBuilder(
       column: $table.haTempEntityId,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get slsBaseUrl => $composableBuilder(
+      column: $table.slsBaseUrl, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get slsToken => $composableBuilder(
+      column: $table.slsToken, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get slsTempDev => $composableBuilder(
+      column: $table.slsTempDev, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get launchDate => $composableBuilder(
       column: $table.launchDate, builder: (column) => ColumnFilters(column));
@@ -5834,6 +6064,10 @@ class $$AquariumsTableOrderingComposer
       column: $table.substrateDisplacementFactor,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get smartBackend => $composableBuilder(
+      column: $table.smartBackend,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get haBaseUrl => $composableBuilder(
       column: $table.haBaseUrl, builder: (column) => ColumnOrderings(column));
 
@@ -5844,6 +6078,15 @@ class $$AquariumsTableOrderingComposer
   ColumnOrderings<String> get haTempEntityId => $composableBuilder(
       column: $table.haTempEntityId,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get slsBaseUrl => $composableBuilder(
+      column: $table.slsBaseUrl, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get slsToken => $composableBuilder(
+      column: $table.slsToken, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get slsTempDev => $composableBuilder(
+      column: $table.slsTempDev, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<DateTime> get launchDate => $composableBuilder(
       column: $table.launchDate, builder: (column) => ColumnOrderings(column));
@@ -5897,6 +6140,9 @@ class $$AquariumsTableAnnotationComposer
   GeneratedColumn<double> get substrateDisplacementFactor => $composableBuilder(
       column: $table.substrateDisplacementFactor, builder: (column) => column);
 
+  GeneratedColumn<String> get smartBackend => $composableBuilder(
+      column: $table.smartBackend, builder: (column) => column);
+
   GeneratedColumn<String> get haBaseUrl =>
       $composableBuilder(column: $table.haBaseUrl, builder: (column) => column);
 
@@ -5905,6 +6151,15 @@ class $$AquariumsTableAnnotationComposer
 
   GeneratedColumn<String> get haTempEntityId => $composableBuilder(
       column: $table.haTempEntityId, builder: (column) => column);
+
+  GeneratedColumn<String> get slsBaseUrl => $composableBuilder(
+      column: $table.slsBaseUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get slsToken =>
+      $composableBuilder(column: $table.slsToken, builder: (column) => column);
+
+  GeneratedColumn<String> get slsTempDev => $composableBuilder(
+      column: $table.slsTempDev, builder: (column) => column);
 
   GeneratedColumn<DateTime> get launchDate => $composableBuilder(
       column: $table.launchDate, builder: (column) => column);
@@ -6087,9 +6342,13 @@ class $$AquariumsTableTableManager extends RootTableManager<
             Value<double> airGapCm = const Value.absent(),
             Value<double> substrateHeightCm = const Value.absent(),
             Value<double> substrateDisplacementFactor = const Value.absent(),
+            Value<String> smartBackend = const Value.absent(),
             Value<String?> haBaseUrl = const Value.absent(),
             Value<String?> haAccessToken = const Value.absent(),
             Value<String?> haTempEntityId = const Value.absent(),
+            Value<String?> slsBaseUrl = const Value.absent(),
+            Value<String?> slsToken = const Value.absent(),
+            Value<String?> slsTempDev = const Value.absent(),
             Value<DateTime?> launchDate = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
@@ -6107,9 +6366,13 @@ class $$AquariumsTableTableManager extends RootTableManager<
             airGapCm: airGapCm,
             substrateHeightCm: substrateHeightCm,
             substrateDisplacementFactor: substrateDisplacementFactor,
+            smartBackend: smartBackend,
             haBaseUrl: haBaseUrl,
             haAccessToken: haAccessToken,
             haTempEntityId: haTempEntityId,
+            slsBaseUrl: slsBaseUrl,
+            slsToken: slsToken,
+            slsTempDev: slsTempDev,
             launchDate: launchDate,
             createdAt: createdAt,
             updatedAt: updatedAt,
@@ -6127,9 +6390,13 @@ class $$AquariumsTableTableManager extends RootTableManager<
             Value<double> airGapCm = const Value.absent(),
             Value<double> substrateHeightCm = const Value.absent(),
             Value<double> substrateDisplacementFactor = const Value.absent(),
+            Value<String> smartBackend = const Value.absent(),
             Value<String?> haBaseUrl = const Value.absent(),
             Value<String?> haAccessToken = const Value.absent(),
             Value<String?> haTempEntityId = const Value.absent(),
+            Value<String?> slsBaseUrl = const Value.absent(),
+            Value<String?> slsToken = const Value.absent(),
+            Value<String?> slsTempDev = const Value.absent(),
             Value<DateTime?> launchDate = const Value.absent(),
             required DateTime createdAt,
             required DateTime updatedAt,
@@ -6147,9 +6414,13 @@ class $$AquariumsTableTableManager extends RootTableManager<
             airGapCm: airGapCm,
             substrateHeightCm: substrateHeightCm,
             substrateDisplacementFactor: substrateDisplacementFactor,
+            smartBackend: smartBackend,
             haBaseUrl: haBaseUrl,
             haAccessToken: haAccessToken,
             haTempEntityId: haTempEntityId,
+            slsBaseUrl: slsBaseUrl,
+            slsToken: slsToken,
+            slsTempDev: slsTempDev,
             launchDate: launchDate,
             createdAt: createdAt,
             updatedAt: updatedAt,
@@ -6296,6 +6567,7 @@ typedef $$AquariumLightsTableCreateCompanionBuilder = AquariumLightsCompanion
   required String startTime,
   required String endTime,
   Value<String?> haSwitchEntityId,
+  Value<String?> slsDev,
   required DateTime updatedAt,
   Value<bool> deleted,
   Value<int> rowid,
@@ -6309,6 +6581,7 @@ typedef $$AquariumLightsTableUpdateCompanionBuilder = AquariumLightsCompanion
   Value<String> startTime,
   Value<String> endTime,
   Value<String?> haSwitchEntityId,
+  Value<String?> slsDev,
   Value<DateTime> updatedAt,
   Value<bool> deleted,
   Value<int> rowid,
@@ -6361,6 +6634,9 @@ class $$AquariumLightsTableFilterComposer
   ColumnFilters<String> get haSwitchEntityId => $composableBuilder(
       column: $table.haSwitchEntityId,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get slsDev => $composableBuilder(
+      column: $table.slsDev, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
@@ -6417,6 +6693,9 @@ class $$AquariumLightsTableOrderingComposer
       column: $table.haSwitchEntityId,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get slsDev => $composableBuilder(
+      column: $table.slsDev, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 
@@ -6470,6 +6749,9 @@ class $$AquariumLightsTableAnnotationComposer
 
   GeneratedColumn<String> get haSwitchEntityId => $composableBuilder(
       column: $table.haSwitchEntityId, builder: (column) => column);
+
+  GeneratedColumn<String> get slsDev =>
+      $composableBuilder(column: $table.slsDev, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -6529,6 +6811,7 @@ class $$AquariumLightsTableTableManager extends RootTableManager<
             Value<String> startTime = const Value.absent(),
             Value<String> endTime = const Value.absent(),
             Value<String?> haSwitchEntityId = const Value.absent(),
+            Value<String?> slsDev = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<bool> deleted = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -6541,6 +6824,7 @@ class $$AquariumLightsTableTableManager extends RootTableManager<
             startTime: startTime,
             endTime: endTime,
             haSwitchEntityId: haSwitchEntityId,
+            slsDev: slsDev,
             updatedAt: updatedAt,
             deleted: deleted,
             rowid: rowid,
@@ -6553,6 +6837,7 @@ class $$AquariumLightsTableTableManager extends RootTableManager<
             required String startTime,
             required String endTime,
             Value<String?> haSwitchEntityId = const Value.absent(),
+            Value<String?> slsDev = const Value.absent(),
             required DateTime updatedAt,
             Value<bool> deleted = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -6565,6 +6850,7 @@ class $$AquariumLightsTableTableManager extends RootTableManager<
             startTime: startTime,
             endTime: endTime,
             haSwitchEntityId: haSwitchEntityId,
+            slsDev: slsDev,
             updatedAt: updatedAt,
             deleted: deleted,
             rowid: rowid,

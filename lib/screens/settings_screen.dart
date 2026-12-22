@@ -28,6 +28,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String? _syncUrl;
   String? _lastSync;
   String? _haUrl;
+  String? _slsUrl;
 
   // Резервные экземпляры сервисов. Нужны только если провайдер
   // не зарегистрирован выше по дереву — экран обязан открыться
@@ -85,15 +86,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final syncUrl = await widget.db.getMeta('syncBaseUrl');
       final lastSync = await widget.db.getMeta('lastSyncAt');
       final haUrl = await widget.db.getMeta('haBaseUrl');
+      final slsUrl = await widget.db.getMeta('slsBaseUrl');
       if (!mounted) return;
       setState(() {
         _syncUrl = syncUrl;
         _lastSync = lastSync;
         _haUrl = haUrl;
+        _slsUrl = slsUrl;
       });
     } catch (e) {
       debugPrint('Settings: не удалось прочитать статус настроек — $e');
     }
+  }
+
+  String _smartHomeSubtitle() {
+    final parts = [
+      if ((_haUrl ?? '').trim().isNotEmpty) 'HA: ${_haUrl!.trim()}',
+      if ((_slsUrl ?? '').trim().isNotEmpty) 'SLS: ${_slsUrl!.trim()}',
+    ];
+    return parts.isEmpty ? 'Серверы не указаны' : parts.join(' · ');
   }
 
   String _fmtSyncTime(String? iso) {
@@ -241,11 +252,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _navCard(
                 cs,
                 icon: Icons.home_work_outlined,
-                title: 'Home Assistant',
-                subtitle: (_haUrl ?? '').trim().isEmpty
-                    ? 'Общий сервер не указан'
-                    : _haUrl!.trim(),
-                active: (_haUrl ?? '').trim().isNotEmpty,
+                title: 'Умный дом',
+                subtitle: _smartHomeSubtitle(),
+                active: (_haUrl ?? '').trim().isNotEmpty ||
+                    (_slsUrl ?? '').trim().isNotEmpty,
                 onTap: () => _open(HaGlobalSettingsScreen(db: widget.db)),
               ),
 

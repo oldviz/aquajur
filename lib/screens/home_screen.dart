@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../database/app_database.dart';
 import '../services/ui_refresh_signal.dart';
 import '../services/ha_service.dart';
+import '../services/sls_service.dart';
 import 'aquarium_detail_screen.dart';
 import 'knowledge_base_screen.dart';
 import 'settings_screen.dart';
@@ -29,6 +30,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, Map<String, bool>> _lightStates = {};
   String? _globalHaUrl;
   String? _globalHaToken;
+  String? _globalSlsUrl;
+  String? _globalSlsToken;
   bool _isRefreshing = false;
   late final Stream<List<AquariumTileData>> _tilesStream;
   List<String>? _tileOrder;
@@ -118,6 +121,8 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       _globalHaUrl = await widget.db.getMeta('haBaseUrl');
       _globalHaToken = await widget.db.getMeta('haToken');
+      _globalSlsUrl = await widget.db.getMeta('slsBaseUrl');
+      _globalSlsToken = await widget.db.getMeta('slsToken');
 
       final tilesSnapshot = await widget.db.tilesOnce();
 
@@ -129,44 +134,59 @@ class _HomeScreenState extends State<HomeScreen> {
 
       for (final tile in tilesSnapshot) {
         final a = tile.aquarium;
-        final url = _resolve(a.haBaseUrl, _globalHaUrl);
-        final token = _resolve(a.haAccessToken, _globalHaToken);
+        if (a.smartBackend == 'off') continue;
+        final isSls = a.smartBackend == 'sls';
+
+        final url = isSls
+            ? _resolve(a.slsBaseUrl, _globalSlsUrl)
+            : _resolve(a.haBaseUrl, _globalHaUrl);
+        final token = isSls
+            ? _resolve(a.slsToken, _globalSlsToken)
+            : _resolve(a.haAccessToken, _globalHaToken);
         final hasConnection = url != null &&
             url.isNotEmpty &&
             token != null &&
             token.isNotEmpty;
 
-        // Светильники — для всех аквариумов
+        // Светильники — для всех аквариумов (привязка своего бэкенда).
         final lights = await widget.db.lightsOf(a.id);
-        final haLights = lights
-            .where((l) => (l.haSwitchEntityId ?? '').trim().isNotEmpty)
-            .toList();
-        if (haLights.isNotEmpty) lightsMap[a.id] = haLights;
+        final boundLights = lights.where((l) {
+          final binding = isSls ? l.slsDev : l.haSwitchEntityId;
+          return (binding ?? '').trim().isNotEmpty;
+        }).toList();
+        if (boundLights.isNotEmpty) lightsMap[a.id] = boundLights;
 
         if (!hasConnection) continue;
 
-        // HTTP-запросы к HA выполняем параллельно: последовательный опрос
+        // HTTP-запросы выполняем параллельно: последовательный опрос
         // с таймаутом 10 с блокировал экран при недоступном сервере.
-        final tempEntity = a.haTempEntityId?.trim();
-        if (tempEntity != null && tempEntity.isNotEmpty) {
+        final tempDev = (isSls ? a.slsTempDev : a.haTempEntityId)?.trim();
+        if (tempDev != null && tempDev.isNotEmpty) {
           pending.add(
-            HaService.fetchTemperature(
-              a,
-              fallbackUrl: _globalHaUrl,
-              fallbackToken: _globalHaToken,
-            ).then((t) {
+            (isSls
+                    ? SlsService.fetchTemperature(
+                        a,
+                        fallbackUrl: _globalSlsUrl,
+                        fallbackToken: _globalSlsToken,
+                      )
+                    : HaService.fetchTemperature(
+                        a,
+                        fallbackUrl: _globalHaUrl,
+                        fallbackToken: _globalHaToken,
+                      ))
+                .then((t) {
               if (t != null) temps[a.id] = t;
             }),
           );
         }
 
-        for (final l in haLights) {
+        for (final l in boundLights) {
+          final binding = (isSls ? l.slsDev : l.haSwitchEntityId)!.trim();
           pending.add(
-            HaService.fetchSwitchState(
-              url,
-              token,
-              l.haSwitchEntityId!.trim(),
-            ).then((s) {
+            (isSls
+                    ? SlsService.fetchSwitchState(url, token, binding)
+                    : HaService.fetchSwitchState(url, token, binding))
+                .then((s) {
               if (s != null) {
                 statesMap.putIfAbsent(a.id, () => {})[l.id] = s;
               }
@@ -192,15 +212,25 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _toggleLight(Aquarium a, AquariumLight light) async {
-    final entityId = light.haSwitchEntityId?.trim();
+    final isSls = a.smartBackend == 'sls';
+    final entityId =
+        (isSls ? light.slsDev : light.haSwitchEntityId)?.trim();
     if (entityId == null || entityId.isEmpty) return;
 
-    final url = _resolve(a.haBaseUrl, _globalHaUrl);
-    final token = _resolve(a.haAccessToken, _globalHaToken);
+    final url = isSls
+        ? _resolve(a.slsBaseUrl, _globalSlsUrl)
+        : _resolve(a.haBaseUrl, _globalHaUrl);
+    final token = isSls
+        ? _resolve(a.slsToken, _globalSlsToken)
+        : _resolve(a.haAccessToken, _globalHaToken);
 
     if (url == null || token == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Не настроен сервер Home Assistant')),
+        SnackBar(
+          content: Text(isSls
+              ? 'Не настроен SLS-шлюз'
+              : 'Не настроен сервер Home Assistant'),
+        ),
       );
       return;
     }
@@ -212,7 +242,9 @@ class _HomeScreenState extends State<HomeScreen> {
       _lightStates.putIfAbsent(a.id, () => {})[light.id] = target;
     });
 
-    final ok = await HaService.setSwitch(url, token, entityId, target);
+    final ok = isSls
+        ? await SlsService.setSwitch(url, token, entityId, target)
+        : await HaService.setSwitch(url, token, entityId, target);
     if (!ok && mounted) {
       setState(() {
         _lightStates[a.id]?[light.id] = current;
@@ -224,6 +256,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openTemperatureChart(Aquarium aquarium) async {
+    if (aquarium.smartBackend == 'sls') {
+      // История для SLS появится на следующем этапе (логгер + архив).
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('График истории для SLS появится в следующем обновлении'),
+        ),
+      );
+      return;
+    }
     final entityId = aquarium.haTempEntityId?.trim();
     if (entityId == null || entityId.isEmpty) return;
 

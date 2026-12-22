@@ -2,10 +2,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../database/app_database.dart';
+import '../services/sls_service.dart';
 import '../widgets/form_helpers.dart';
+import '../widgets/sls_device_picker.dart';
 
 /// Экран настроек освещения аквариума: тип светильника, мощность,
-/// время включения/выключения и привязка выключателя Home Assistant.
+/// время включения/выключения и привязка выключателя умного дома
+/// (Home Assistant entity или адрес устройства SLS-шлюза — по бэкенду
+/// аквариума). Интервалы работы при SLS-бэкенде станут расписанием
+/// на шлюзе (следующий этап).
 ///
 /// Этот экран — единственный владелец данных светильников.
 class AquariumLightsScreen extends StatefulWidget {
@@ -26,11 +31,44 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
   List<_LightEntry> _lights = [];
   bool _isLoading = true;
   bool _isSaving = false;
+  String? _globalSlsUrl;
+  String? _globalSlsToken;
+
+  bool get _isSls => widget.aquarium.smartBackend == 'sls';
 
   @override
   void initState() {
     super.initState();
     _loadLights();
+    _loadSlsGlobals();
+  }
+
+  Future<void> _loadSlsGlobals() async {
+    final url = await widget.db.getMeta('slsBaseUrl');
+    final token = await widget.db.getMeta('slsToken');
+    if (!mounted) return;
+    setState(() {
+      _globalSlsUrl = url;
+      _globalSlsToken = token;
+    });
+  }
+
+  Future<void> _pickLightDevice(_LightEntry entry) async {
+    final url = SlsService.effective(widget.aquarium.slsBaseUrl, _globalSlsUrl);
+    final token = SlsService.effective(widget.aquarium.slsToken, _globalSlsToken);
+    if (url == null || token == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Сначала настройте SLS-шлюз '
+              '(«Умный дом» в настройках аквариума)'),
+        ),
+      );
+      return;
+    }
+    final picked = await pickSlsDevice(context, baseUrl: url, token: token);
+    if (picked != null && mounted) {
+      setState(() => entry.slsDev.text = picked);
+    }
   }
 
   @override
@@ -58,6 +96,7 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
             startTime: light.startTime,
             endTime: light.endTime,
             switchEntityText: light.haSwitchEntityId ?? '',
+            slsDevText: light.slsDev ?? '',
           ),
         )
         .toList();
@@ -180,11 +219,15 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
         );
         entry.id = savedId;
 
-        // Явно записываем привязку выключателя.
+        // Явно записываем привязки выключателей обоих бэкендов.
         // Пустое поле = привязка снята (запишется null).
         await widget.db.updateLightSwitch(
           savedId,
           _emptyToNull(entry.switchEntity),
+        );
+        await widget.db.updateLightSlsDev(
+          savedId,
+          _emptyToNull(entry.slsDev),
         );
 
         keptLightIds.add(savedId);
@@ -290,10 +333,19 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
               ),
               children: [
                 Text(
-                  'Entity ID выключателя нужен для управления светом через '
-                  'Home Assistant (лампочка на плитке аквариума). '
-                  'Если светильник не подключён к умному дому — '
-                  'оставьте поле пустым.',
+                  _isSls
+                      ? 'Адрес устройства нужен для управления светом через '
+                          'SLS-шлюз (лампочка на плитке аквариума). '
+                          'Если светильник не подключён к умному дому — '
+                          'оставьте поле пустым.'
+                      : widget.aquarium.smartBackend == 'off'
+                          ? 'Умный дом для этого аквариума выключен '
+                              '(настройки «Умный дом»). Привязки '
+                              'сохранены, но не используются.'
+                          : 'Entity ID выключателя нужен для управления светом '
+                              'через Home Assistant (лампочка на плитке '
+                              'аквариума). Если светильник не подключён к '
+                              'умному дому — оставьте поле пустым.',
                   style: TextStyle(
                     fontSize: 12,
                     color: colorScheme.onSurfaceVariant,
@@ -407,15 +459,36 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
                                 ],
                               ),
                               const SizedBox(height: 10),
-                              TextField(
-                                controller: entry.switchEntity,
-                                decoration: const InputDecoration(
-                                  labelText: 'Entity ID выключателя',
-                                  hintText: 'switch.aquarium_light',
-                                  border: OutlineInputBorder(),
-                                  isDense: true,
-                                ),
-                              ),
+                              if (widget.aquarium.smartBackend != 'off')
+                                _isSls
+                                    ? TextField(
+                                        controller: entry.slsDev,
+                                        decoration: InputDecoration(
+                                          labelText: 'Адрес устройства SLS',
+                                          hintText: '0x00124b00...',
+                                          border: const OutlineInputBorder(),
+                                          isDense: true,
+                                          suffixIcon: IconButton(
+                                            onPressed: () =>
+                                                _pickLightDevice(entry),
+                                            tooltip:
+                                                'Выбрать из списка устройств',
+                                            icon: Icon(
+                                              Icons.list,
+                                              color: colorScheme.primary,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : TextField(
+                                        controller: entry.switchEntity,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Entity ID выключателя',
+                                          hintText: 'switch.aquarium_light',
+                                          border: OutlineInputBorder(),
+                                          isDense: true,
+                                        ),
+                                      ),
                             ],
                           ),
                         ),
@@ -442,6 +515,7 @@ class _LightEntry {
   final TextEditingController type;
   final TextEditingController power;
   final TextEditingController switchEntity;
+  final TextEditingController slsDev;
 
   String startTime;
   String endTime;
@@ -453,11 +527,13 @@ class _LightEntry {
     String typeText = '',
     String powerText = '',
     String switchEntityText = '',
+    String slsDevText = '',
     this.startTime = '08:00',
     this.endTime = '20:00',
   })  : type = TextEditingController(text: typeText),
         power = TextEditingController(text: powerText),
-        switchEntity = TextEditingController(text: switchEntityText);
+        switchEntity = TextEditingController(text: switchEntityText),
+        slsDev = TextEditingController(text: slsDevText);
 
   void dispose() {
     if (_disposed) return;
@@ -465,6 +541,7 @@ class _LightEntry {
     type.dispose();
     power.dispose();
     switchEntity.dispose();
+    slsDev.dispose();
   }
 }
 
