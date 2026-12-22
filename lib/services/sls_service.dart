@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../database/app_database.dart';
 import 'ha_service.dart' show HaService;
+import 'smart_home_log.dart';
 
 /// Устройство в списке SLS-шлюза (для выбора в настройках).
 class SlsDevice {
@@ -57,11 +58,34 @@ class SlsService {
     }
     if (data is Map) {
       if (data['success'] == false) return null;
-      if (data.containsKey('result')) return data['result'];
-      if (data.containsKey(name)) return data[name];
-      return null;
+      dynamic value;
+      if (data.containsKey('result')) {
+        value = data['result'];
+      } else if (data.containsKey(name)) {
+        value = data[name];
+      } else {
+        return null;
+      }
+      // Результат может быть объектом состояний: {"state_l2":"ON"}.
+      if (value is Map) {
+        if (value.containsKey(name)) return value[name];
+        if (value.containsKey('state')) return value['state'];
+        if (value.length == 1) return value.values.first;
+        return null;
+      }
+      return value;
     }
     return data;
+  }
+
+  /// Приводит значение состояния реле к bool: ON/OFF, true/false, 1/0.
+  static bool? _asSwitch(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    final s = value?.toString().toLowerCase().trim();
+    if (s == 'on' || s == 'true' || s == '1') return true;
+    if (s == 'off' || s == 'false' || s == '0') return false;
+    return null;
   }
 
   /// Успех команды: HTTP 200 и нет явного success:false
@@ -128,12 +152,7 @@ class SlsService {
           'name': stateName,
         }),
       ).timeout(const Duration(seconds: 10));
-      final value = _extractValue(response, stateName);
-      if (value is bool) return value;
-      final state = value?.toString().toLowerCase();
-      if (state == 'on' || state == 'true') return true;
-      if (state == 'off' || state == 'false') return false;
-      return null;
+      return _asSwitch(_extractValue(response, stateName));
     } catch (e) {
       debugPrint('SLS: ошибка состояния $dev: $e');
       return null;
@@ -142,27 +161,64 @@ class SlsService {
 
   /// Включение/выключение устройства (реле, розетка, свет).
   /// [stateName] — имя состояния канала реле ('state', 'state_l1'…).
+  /// [turnOn] = null шлёт TOGGLE — полезно, когда текущее состояние
+  /// неизвестно (иначе кнопка всегда слала бы ON).
   static Future<bool> setSwitch(
     String baseUrl,
     String token,
     String dev,
-    bool turnOn, {
+    bool? turnOn, {
     String stateName = 'state',
   }) async {
+    final value = turnOn == null ? 'TOGGLE' : (turnOn ? 'ON' : 'OFF');
     try {
       final response = await http.get(
         _uri(baseUrl, token, '/api/zigbee', {
           'dev': dev,
           'action': 'setState',
           'name': stateName,
-          'value': turnOn ? 'ON' : 'OFF',
+          'value': value,
         }),
       ).timeout(const Duration(seconds: 10));
-      return _isOk(response);
+      final ok = _isOk(response);
+      if (!ok) {
+        // Реальный ответ шлюза — в журнал, чтобы было видно причину.
+        final snippet = response.body.length > 160
+            ? '${response.body.substring(0, 160)}…'
+            : response.body;
+        await SmartHomeLog.add(
+          'SLS',
+          'error',
+          'setState $dev $stateName=$value: '
+          'HTTP ${response.statusCode}, ответ: $snippet',
+        );
+      }
+      return ok;
     } catch (e) {
       debugPrint('SLS: ошибка переключения $dev: $e');
+      await SmartHomeLog.add(
+          'SLS', 'error', 'setState $dev $stateName=$value: $e');
       return false;
     }
+  }
+
+  /// Обнаружение каналов реле опросом кэша шлюза: какие имена
+  /// состояний (state, state_l1…state_l8) отдают значения.
+  /// Список устройств прошивки может не содержать состояний —
+  /// поэтому именно опрос, а не парсинг списка.
+  static Future<List<String>> fetchDeviceChannels(
+    String baseUrl,
+    String token,
+    String dev,
+  ) async {
+    const names = [
+      'state',
+      'state_l1', 'state_l2', 'state_l3', 'state_l4',
+      'state_l5', 'state_l6', 'state_l7', 'state_l8',
+    ];
+    final values = await fetchDeviceValues(baseUrl, token, dev, names);
+    final channels = values.keys.toList()..sort();
+    return channels;
   }
 
   /// Значения состояний устройства (температура, батарея, сигнал…).

@@ -1,5 +1,6 @@
 // lib/services/smart_home_log.dart
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Запись журнала проверок связи с умным домом.
@@ -46,21 +47,26 @@ class SmartHomeLog {
     String status,
     String message,
   ) async {
-    final prefs = await SharedPreferences.getInstance();
-    final list = prefs.getStringList(_key) ?? [];
-    list.insert(
-      0,
-      jsonEncode(SmartHomeLogEntry(
-        time: DateTime.now(),
-        backend: backend,
-        status: status,
-        message: message,
-      ).toJson()),
-    );
-    if (list.length > _maxEntries) {
-      list.removeRange(_maxEntries, list.length);
+    // Журнал не должен ломать основной поток при сбое хранилища.
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = prefs.getStringList(_key) ?? [];
+      list.insert(
+        0,
+        jsonEncode(SmartHomeLogEntry(
+          time: DateTime.now(),
+          backend: backend,
+          status: status,
+          message: message,
+        ).toJson()),
+      );
+      if (list.length > _maxEntries) {
+        list.removeRange(_maxEntries, list.length);
+      }
+      await prefs.setStringList(_key, list);
+    } catch (e) {
+      debugPrint('SmartHomeLog: не удалось записать событие — $e');
     }
-    await prefs.setStringList(_key, list);
   }
 
   static Future<List<SmartHomeLogEntry>> entries() async {

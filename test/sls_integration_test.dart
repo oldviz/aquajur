@@ -4,11 +4,13 @@ import 'dart:io' as io;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aquarium_journal/database/app_database.dart';
 import 'package:aquarium_journal/screens/aquarium_ha_settings_screen.dart';
 import 'package:aquarium_journal/screens/aquarium_lights_screen.dart';
 import 'package:aquarium_journal/services/sls_service.dart';
 import 'package:aquarium_journal/services/sls_temperature_archive.dart';
+import 'package:aquarium_journal/services/smart_home_log.dart';
 
 void main() {
   late io.HttpServer server;
@@ -19,14 +21,19 @@ void main() {
   final files = <String, String>{};
   var devicesMode = 'wrapped';
   var zigbeeRaw = false;
+  var nestedState = false;
+  var failSetState = false;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     lastSetStateValue = null;
     lastSetStateName = null;
     lastEvalCode = null;
     files.clear();
     devicesMode = 'wrapped';
     zigbeeRaw = false;
+    nestedState = false;
+    failSetState = false;
     server = await io.HttpServer.bind(io.InternetAddress.loopbackIPv4, 0);
     baseUrl = 'http://127.0.0.1:${server.port}';
     server.listen((req) async {
@@ -127,20 +134,34 @@ void main() {
         switch (q['action']) {
           case 'getStateValue':
             final name = q['name'];
-            final value = name == 'temperature'
-                ? 25.3
-                : name == 'battery'
-                    ? 87
-                    : name == 'linkquality'
-                        ? 120
-                        : 'ON';
-            body = zigbeeRaw
-                ? (value is num ? value : {name!: value})
-                : {'success': true, 'result': value};
+            final known = {
+              'temperature': 25.3,
+              'battery': 87,
+              'linkquality': 120,
+              'state': 'ON',
+              'state_l1': 'ON',
+              'state_l2': 'ON',
+            };
+            if (!known.containsKey(name)) {
+              body = {'success': false};
+            } else if (nestedState && name == 'state_l2') {
+              // Результат — объект состояний, а не скаляр.
+              body = {
+                'success': true,
+                'result': {'state_l2': 'ON'},
+              };
+            } else {
+              final value = known[name];
+              body = zigbeeRaw
+                  ? (value is num ? value : {name!: value})
+                  : {'success': true, 'result': value};
+            }
           case 'setState':
             lastSetStateValue = q['value'];
             lastSetStateName = q['name'];
-            body = zigbeeRaw ? {'ok': true} : {'success': true, 'result': {}};
+            body = failSetState
+                ? {'success': false}
+                : (zigbeeRaw ? {'ok': true} : {'success': true, 'result': {}});
           default:
             body = {'success': false};
         }
@@ -318,6 +339,46 @@ void main() {
         final devices = await SlsService.fetchDevices(baseUrl, 'tok');
         final relay = devices.firstWhere((d) => d.address == '0xabc');
         expect(relay.channels, ['state_l1', 'state_l2']);
+      });
+    });
+
+    test('каналы опросом кэша: только существующие состояния', () async {
+      await withRealHttp(() async {
+        final channels =
+            await SlsService.fetchDeviceChannels(baseUrl, 'tok', '0xabc');
+        expect(channels, ['state', 'state_l1', 'state_l2']);
+      });
+    });
+
+    test('состояние канала из вложенного объекта и TOGGLE', () async {
+      await withRealHttp(() async {
+        nestedState = true;
+        expect(
+          await SlsService.fetchSwitchState(baseUrl, 'tok', '0xabc',
+              stateName: 'state_l2'),
+          isTrue,
+        );
+        // turnOn = null → TOGGLE.
+        expect(
+          await SlsService.setSwitch(baseUrl, 'tok', '0xabc', null,
+              stateName: 'state_l2'),
+          isTrue,
+        );
+        expect(lastSetStateValue, 'TOGGLE');
+      });
+    });
+
+    test('отказ setState попадает в журнал с ответом шлюза', () async {
+      await withRealHttp(() async {
+        failSetState = true;
+        expect(
+          await SlsService.setSwitch(baseUrl, 'tok', '0xabc', true),
+          isFalse,
+        );
+        final entries = await SmartHomeLog.entries();
+        expect(entries.first.backend, 'SLS');
+        expect(entries.first.message, contains('setState'));
+        expect(entries.first.message, contains('success'));
       });
     });
   });

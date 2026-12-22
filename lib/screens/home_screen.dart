@@ -258,6 +258,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
+    final known = _lightStates[a.id]?.containsKey(light.id) ?? false;
     final current = _lightStates[a.id]?[light.id] ?? false;
     final target = !current;
 
@@ -265,8 +266,11 @@ class _HomeScreenState extends State<HomeScreen> {
       _lightStates.putIfAbsent(a.id, () => {})[light.id] = target;
     });
 
+    // SLS: если состояние неизвестно, шлём TOGGLE — иначе кнопка
+    // всегда слала бы ON и свет нельзя было бы выключить.
     final ok = isSls
-        ? await SlsService.setSwitch(url, token, entityId, target,
+        ? await SlsService.setSwitch(
+            url, token, entityId, known ? target : null,
             stateName: light.slsChannel)
         : await HaService.setSwitch(url, token, entityId, target);
     if (!ok && mounted) {
@@ -276,6 +280,16 @@ class _HomeScreenState extends State<HomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Не удалось переключить «${light.lightType}»')),
       );
+    } else if (ok && isSls && !known && mounted) {
+      // После TOGGLE читаем фактическое состояние, чтобы иконка не врала.
+      final actual = await SlsService.fetchSwitchState(
+          url, token, entityId,
+          stateName: light.slsChannel);
+      if (actual != null && mounted) {
+        setState(() {
+          _lightStates.putIfAbsent(a.id, () => {})[light.id] = actual;
+        });
+      }
     }
   }
 

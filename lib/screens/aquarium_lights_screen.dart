@@ -86,12 +86,16 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
       return;
     }
     try {
-      final devices = await SlsService.fetchDevices(url, token);
-      List<String> channels = const [];
-      for (final d in devices) {
-        if (d.address == dev) {
-          channels = d.channels;
-          break;
+      // Каналы обнаруживаем опросом кэша шлюза (state, state_l1…):
+      // список устройств прошивки может не содержать состояний.
+      var channels = await SlsService.fetchDeviceChannels(url, token, dev);
+      if (channels.isEmpty) {
+        final devices = await SlsService.fetchDevices(url, token);
+        for (final d in devices) {
+          if (d.address == dev) {
+            channels = d.channels;
+            break;
+          }
         }
       }
       if (!mounted) return;
