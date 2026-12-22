@@ -1,11 +1,15 @@
 // lib/screens/ha_global_settings_screen.dart
 import 'package:material_ui/material_ui.dart';
 import '../database/app_database.dart';
+import '../services/smart_home_status.dart';
 import '../services/ui_refresh_signal.dart';
+import 'smart_home_log_screen.dart';
 
 /// Общие настройки умного дома: сервер Home Assistant и SLS-шлюз.
 /// Какой бэкенд использует конкретный аквариум — выбирается в его
 /// настройках («Умный дом»); здесь только общие адреса и токены.
+/// У каждой секции — индикатор связи (зелёный/жёлтый/красный)
+/// и кнопка повторной проверки; журнал проверок — в AppBar.
 class HaGlobalSettingsScreen extends StatefulWidget {
   final AppDatabase db;
   const HaGlobalSettingsScreen({super.key, required this.db});
@@ -20,6 +24,9 @@ class _HaGlobalSettingsScreenState extends State<HaGlobalSettingsScreen> {
   final TextEditingController _slsUrl = TextEditingController();
   final TextEditingController _slsToken = TextEditingController();
   bool _saving = false;
+
+  SmartConnectionStatus _haStatus = SmartConnectionStatus.notConfigured;
+  SmartConnectionStatus _slsStatus = SmartConnectionStatus.notConfigured;
 
   @override
   void initState() {
@@ -46,6 +53,27 @@ class _HaGlobalSettingsScreenState extends State<HaGlobalSettingsScreen> {
     _haToken.text = haToken ?? '';
     _slsUrl.text = slsUrl ?? '';
     _slsToken.text = slsToken ?? '';
+    await _checkBoth();
+  }
+
+  Future<void> _checkHa() async {
+    setState(() => _haStatus = SmartConnectionStatus.checking);
+    final status =
+        await SmartHomeStatus.checkHa(_haUrl.text, _haToken.text);
+    if (!mounted) return;
+    setState(() => _haStatus = status);
+  }
+
+  Future<void> _checkSls() async {
+    setState(() => _slsStatus = SmartConnectionStatus.checking);
+    final status =
+        await SmartHomeStatus.checkSls(_slsUrl.text, _slsToken.text);
+    if (!mounted) return;
+    setState(() => _slsStatus = status);
+  }
+
+  Future<void> _checkBoth() async {
+    await Future.wait([_checkHa(), _checkSls()]);
   }
 
   Future<void> _save() async {
@@ -61,12 +89,35 @@ class _HaGlobalSettingsScreenState extends State<HaGlobalSettingsScreen> {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('Сохранено')));
       }
+      await _checkBoth();
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
-  Widget _section(ColorScheme cs, IconData icon, String title) {
+  (Color, String) _statusStyle(SmartConnectionStatus status) {
+    switch (status) {
+      case SmartConnectionStatus.ok:
+        return (Colors.green, 'Связь есть');
+      case SmartConnectionStatus.authError:
+        return (Colors.orange, 'Ошибка авторизации');
+      case SmartConnectionStatus.offline:
+        return (Colors.red, 'Нет связи');
+      case SmartConnectionStatus.checking:
+        return (Colors.grey, 'Проверка…');
+      case SmartConnectionStatus.notConfigured:
+        return (Colors.grey, 'Не настроено');
+    }
+  }
+
+  Widget _section(
+    ColorScheme cs,
+    IconData icon,
+    String title,
+    SmartConnectionStatus status,
+    VoidCallback onRecheck,
+  ) {
+    final (color, label) = _statusStyle(status);
     return Row(
       children: [
         Icon(icon, size: 20, color: cs.primary),
@@ -79,6 +130,29 @@ class _HaGlobalSettingsScreenState extends State<HaGlobalSettingsScreen> {
             color: cs.primary,
           ),
         ),
+        const SizedBox(width: 8),
+        Tooltip(
+          message: label,
+          child: Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+        const Spacer(),
+        IconButton(
+          onPressed: onRecheck,
+          tooltip: 'Проверить связь',
+          visualDensity: VisualDensity.compact,
+          icon: Icon(
+            Icons.network_check,
+            size: 20,
+            color: cs.primary,
+          ),
+        ),
       ],
     );
   }
@@ -88,7 +162,21 @@ class _HaGlobalSettingsScreenState extends State<HaGlobalSettingsScreen> {
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Настройки умного дома')),
+      appBar: AppBar(
+        title: const Text('Настройки умного дома'),
+        actions: [
+          IconButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const SmartHomeLogScreen(),
+              ),
+            ),
+            tooltip: 'Журнал подключений',
+            icon: const Icon(Icons.receipt_long),
+          ),
+        ],
+      ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
           16,
@@ -111,7 +199,7 @@ class _HaGlobalSettingsScreenState extends State<HaGlobalSettingsScreen> {
           ),
           const SizedBox(height: 16),
 
-          _section(cs, Icons.home_work, 'Home Assistant'),
+          _section(cs, Icons.home_work, 'Home Assistant', _haStatus, _checkHa),
           const SizedBox(height: 12),
           TextField(
             controller: _haUrl,
@@ -134,7 +222,7 @@ class _HaGlobalSettingsScreenState extends State<HaGlobalSettingsScreen> {
           ),
           const SizedBox(height: 24),
 
-          _section(cs, Icons.router, 'SLS-шлюз'),
+          _section(cs, Icons.router, 'SLS-шлюз', _slsStatus, _checkSls),
           const SizedBox(height: 12),
           TextField(
             controller: _slsUrl,
