@@ -14,6 +14,7 @@ void main() {
   late io.HttpServer server;
   late String baseUrl;
   String? lastSetStateValue;
+  String? lastSetStateName;
   String? lastEvalCode;
   final files = <String, String>{};
   var devicesMode = 'wrapped';
@@ -21,6 +22,7 @@ void main() {
 
   setUp(() async {
     lastSetStateValue = null;
+    lastSetStateName = null;
     lastEvalCode = null;
     files.clear();
     devicesMode = 'wrapped';
@@ -80,6 +82,8 @@ void main() {
           'ieeeAddr': '0xabc',
           'friendlyName': 'Лампа',
           'modelId': 'TS0001',
+          'state_l1': 'OFF',
+          'state_l2': 'ON',
         };
         switch (devicesMode) {
           case 'rawList':
@@ -122,12 +126,20 @@ void main() {
       } else if (req.uri.path == '/api/zigbee') {
         switch (q['action']) {
           case 'getStateValue':
-            final value = q['name'] == 'temperature' ? 25.3 : 'ON';
+            final name = q['name'];
+            final value = name == 'temperature'
+                ? 25.3
+                : name == 'battery'
+                    ? 87
+                    : name == 'linkquality'
+                        ? 120
+                        : 'ON';
             body = zigbeeRaw
-                ? (value is num ? value : {'state': value})
+                ? (value is num ? value : {name!: value})
                 : {'success': true, 'result': value};
           case 'setState':
             lastSetStateValue = q['value'];
+            lastSetStateName = q['name'];
             body = zigbeeRaw ? {'ok': true} : {'success': true, 'result': {}};
           default:
             body = {'success': false};
@@ -273,6 +285,103 @@ void main() {
             isTrue);
         expect(lastSetStateValue, 'OFF');
       });
+    });
+
+    test('канал реле: команды используют имя состояния канала', () async {
+      await withRealHttp(() async {
+        expect(
+          await SlsService.fetchSwitchState(baseUrl, 'tok', '0xabc',
+              stateName: 'state_l2'),
+          isTrue,
+        );
+        expect(
+          await SlsService.setSwitch(baseUrl, 'tok', '0xabc', false,
+              stateName: 'state_l2'),
+          isTrue,
+        );
+        expect(lastSetStateName, 'state_l2');
+        expect(lastSetStateValue, 'OFF');
+      });
+    });
+
+    test('показатели датчика: температура, батарея, сигнал', () async {
+      await withRealHttp(() async {
+        final info = await SlsService.fetchSensorInfo(baseUrl, 'tok', '0xdef');
+        expect(info['temperature'], 25.3);
+        expect(info['battery'], 87);
+        expect(info['linkquality'], 120);
+      });
+    });
+
+    test('каналы устройства из списка устройств', () async {
+      await withRealHttp(() async {
+        final devices = await SlsService.fetchDevices(baseUrl, 'tok');
+        final relay = devices.firstWhere((d) => d.address == '0xabc');
+        expect(relay.channels, ['state_l1', 'state_l2']);
+      });
+    });
+  });
+
+  group('канал реле в БД и синхронизации', () {
+    late AppDatabase db;
+    late String aqId;
+
+    setUp(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      aqId = await db.createAquarium(
+        name: 'Тест',
+        volume: 100,
+        l: 80,
+        w: 35,
+        h: 45,
+        glassThicknessMm: 6,
+        airGapCm: 2,
+        substrateHeightCm: 3,
+        substrateDisplacementFactor: 0.5,
+      );
+    });
+
+    tearDown(() async {
+      await db.close();
+    });
+
+    test('канал по умолчанию state, upsert не затирает привязку', () async {
+      final lightId =
+          await db.upsertLight(aqId, null, 'Свет', 10, '08:00', '20:00');
+      var light = (await db.lightsOf(aqId)).single;
+      expect(light.slsChannel, 'state');
+
+      await db.updateLightSlsBinding(lightId, '0xabc', 'state_l2');
+      await db.upsertLight(aqId, lightId, 'Свет', 12, '09:00', '21:00');
+      light = (await db.lightsOf(aqId)).single;
+      expect(light.slsDev, '0xabc');
+      expect(light.slsChannel, 'state_l2');
+    });
+
+    test('старый бандл без sls-колонок не затирает привязку', () async {
+      final lightId =
+          await db.upsertLight(aqId, null, 'Свет', 10, '08:00', '20:00');
+      await db.updateLightSlsBinding(lightId, '0xabc', 'state_l2');
+
+      await db.mergeBundle({
+        'aquarium_lights': [
+          {
+            'id': lightId,
+            'aquarium_id': aqId,
+            'light_type': 'Свет',
+            'power_w': 10,
+            'start_time': '08:00',
+            'end_time': '20:00',
+            'updated_at':
+                DateTime.now().add(const Duration(days: 1)).toIso8601String(),
+            'deleted': false,
+          },
+        ],
+      });
+
+      final light = (await db.lightsOf(aqId)).single;
+      expect(light.slsDev, '0xabc');
+      expect(light.slsChannel, 'state_l2');
     });
   });
 
@@ -491,7 +600,7 @@ void main() {
         final aq = (await db.getAquariumById(id))!;
         final lightId =
             await db.upsertLight(id, null, 'Свет', 10, '08:00', '20:00');
-        await db.updateLightSlsDev(lightId, '0xabc');
+        await db.updateLightSlsBinding(lightId, '0xabc', 'state');
 
         // Зашёл посмотреть и сохранил без изменений — шлюз не трогаем.
         // Экран открываем push'ом: после сохранения он делает pop.
@@ -527,6 +636,11 @@ void main() {
         expect(lastEvalCode, contains('scripts.addCron'));
         expect(lastEvalCode, contains('0xnew'));
       });
+
+      // Догоняем таймауты автозапроса сигнала (10 с),
+      // чтобы не осталось висящих таймеров.
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pumpAndSettle();
     });
   });
 }

@@ -58,8 +58,9 @@ class AppDatabase extends _$AppDatabase {
   /// 20 — ёмкость упаковки запасов (packageSize/packageUnit).
   /// 21 — бэкенд умного дома (HA/SLS) и поля SLS у аквариумов/светильников.
   /// 22 — архив показаний температуры (TemperatureReadings) для SLS.
+  /// 23 — канал реле SLS у светильников (slsChannel).
   @override
-  int get schemaVersion => 22;
+  int get schemaVersion => 23;
 
   /// Имя единого теста pH. Должно совпадать с Catalog.
   static const String phTypeName = 'pH: Кислотность';
@@ -243,6 +244,16 @@ class AppDatabase extends _$AppDatabase {
 
           if (from < 22) {
             await m.create(temperatureReadings);
+          }
+
+          if (from < 23) {
+            final cols =
+                await customSelect("PRAGMA table_info('aquarium_lights')")
+                    .get();
+            final names = cols.map((r) => r.data['name']).toSet();
+            if (!names.contains('sls_channel')) {
+              await m.addColumn(aquariumLights, aquariumLights.slsChannel);
+            }
           }
         },
       );

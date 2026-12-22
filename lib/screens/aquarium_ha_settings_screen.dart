@@ -48,6 +48,9 @@ class _AquariumHaSettingsScreenState extends State<AquariumHaSettingsScreen> {
   String? _globalSlsUrl;
   String? _globalSlsToken;
 
+  Map<String, dynamic>? _sensorInfo;
+  bool _sensorLoading = false;
+
   bool _isSaving = false;
 
   @override
@@ -64,6 +67,36 @@ class _AquariumHaSettingsScreenState extends State<AquariumHaSettingsScreen> {
       _globalSlsUrl = url;
       _globalSlsToken = token;
     });
+    if (_slsTempDev.text.trim().isNotEmpty) {
+      _refreshSensorInfo();
+    }
+  }
+
+  /// Текущие показатели датчика: температура, батарея, сигнал.
+  Future<void> _refreshSensorInfo() async {
+    final url = SlsService.effective(_slsBaseUrl.text, _globalSlsUrl);
+    final token = SlsService.effective(_slsToken.text, _globalSlsToken);
+    final dev = _slsTempDev.text.trim();
+    if (url == null || token == null || dev.isEmpty) return;
+    setState(() => _sensorLoading = true);
+    final info = await SlsService.fetchSensorInfo(url, token, dev);
+    if (!mounted) return;
+    setState(() {
+      _sensorInfo = info;
+      _sensorLoading = false;
+    });
+  }
+
+  String _sensorInfoText() {
+    if (_sensorLoading) return 'Чтение датчика…';
+    final info = _sensorInfo;
+    if (info == null) return 'Показатели датчика — кнопка обновления справа';
+    final parts = [
+      if (info['temperature'] != null) '${info['temperature']} °C',
+      if (info['battery'] != null) 'батарея ${info['battery']}%',
+      if (info['linkquality'] != null) 'сигнал ${info['linkquality']}',
+    ];
+    return parts.isEmpty ? 'Датчик не отдал показаний' : parts.join(' · ');
   }
 
   @override
@@ -341,6 +374,28 @@ class _AquariumHaSettingsScreenState extends State<AquariumHaSettingsScreen> {
                     icon: Icon(Icons.list, color: cs.primary),
                   ),
                 ),
+              ),
+              const SizedBox(height: 8),
+              // Живые показатели датчика: температура, батарея, сигнал.
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _sensorInfoText(),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: cs.primary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _sensorLoading ? null : _refreshSensorInfo,
+                    tooltip: 'Прочитать датчик',
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(Icons.refresh, size: 18, color: cs.primary),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(

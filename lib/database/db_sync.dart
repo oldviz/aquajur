@@ -305,18 +305,36 @@ extension DbSync on AppDatabase {
         upsert: (row) async {
           var companion = _lightFromRow(row);
 
-          // Старые бэкапы не знают колонку выключателя — не затираем её.
-          if (!row.containsKey(aquariumLights.haSwitchEntityId.name)) {
+          // Старые бэкапы не знают колонок привязок — не затираем их.
+          final missingHa =
+              !row.containsKey(aquariumLights.haSwitchEntityId.name);
+          final missingSlsDev =
+              !row.containsKey(aquariumLights.slsDev.name);
+          final missingSlsChannel =
+              !row.containsKey(aquariumLights.slsChannel.name);
+          if (missingHa || missingSlsDev || missingSlsChannel) {
             final lightId = _asString(row[aquariumLights.id.name]);
             final local = await (select(aquariumLights)
                   ..where((t) => t.id.equals(lightId)))
                 .getSingleOrNull();
-            if (local != null &&
-                local.haSwitchEntityId != null &&
-                local.haSwitchEntityId!.isNotEmpty) {
-              companion = companion.copyWith(
-                haSwitchEntityId: Value(local.haSwitchEntityId),
-              );
+            if (local != null) {
+              if (missingHa &&
+                  local.haSwitchEntityId != null &&
+                  local.haSwitchEntityId!.isNotEmpty) {
+                companion = companion.copyWith(
+                  haSwitchEntityId: Value(local.haSwitchEntityId),
+                );
+              }
+              if (missingSlsDev &&
+                  local.slsDev != null &&
+                  local.slsDev!.isNotEmpty) {
+                companion = companion.copyWith(slsDev: Value(local.slsDev));
+              }
+              if (missingSlsChannel) {
+                companion = companion.copyWith(
+                  slsChannel: Value(local.slsChannel),
+                );
+              }
             }
           }
 
@@ -467,6 +485,9 @@ extension DbSync on AppDatabase {
       startTime: _asString(row[aquariumLights.startTime.name]),
       endTime: _asString(row[aquariumLights.endTime.name]),
       haSwitchEntityId: Value(_asStringOrNull(row[aquariumLights.haSwitchEntityId.name])),
+      slsDev: Value(_asStringOrNull(row[aquariumLights.slsDev.name])),
+      slsChannel: Value(
+          _asStringOrNull(row[aquariumLights.slsChannel.name]) ?? 'state'),
       updatedAt: _asDate(row[aquariumLights.updatedAt.name]),
       deleted: Value(_asBool(row[aquariumLights.deleted.name])),
     );

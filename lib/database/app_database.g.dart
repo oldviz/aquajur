@@ -1052,6 +1052,14 @@ class $AquariumLightsTable extends AquariumLights
   late final GeneratedColumn<String> slsDev = GeneratedColumn<String>(
       'sls_dev', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _slsChannelMeta =
+      const VerificationMeta('slsChannel');
+  @override
+  late final GeneratedColumn<String> slsChannel = GeneratedColumn<String>(
+      'sls_channel', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('state'));
   static const VerificationMeta _updatedAtMeta =
       const VerificationMeta('updatedAt');
   @override
@@ -1078,6 +1086,7 @@ class $AquariumLightsTable extends AquariumLights
         endTime,
         haSwitchEntityId,
         slsDev,
+        slsChannel,
         updatedAt,
         deleted
       ];
@@ -1138,6 +1147,12 @@ class $AquariumLightsTable extends AquariumLights
       context.handle(_slsDevMeta,
           slsDev.isAcceptableOrUnknown(data['sls_dev']!, _slsDevMeta));
     }
+    if (data.containsKey('sls_channel')) {
+      context.handle(
+          _slsChannelMeta,
+          slsChannel.isAcceptableOrUnknown(
+              data['sls_channel']!, _slsChannelMeta));
+    }
     if (data.containsKey('updated_at')) {
       context.handle(_updatedAtMeta,
           updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
@@ -1173,6 +1188,8 @@ class $AquariumLightsTable extends AquariumLights
           DriftSqlType.string, data['${effectivePrefix}ha_switch_entity_id']),
       slsDev: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}sls_dev']),
+      slsChannel: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sls_channel'])!,
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
       deleted: attachedDatabase.typeMapping
@@ -1200,6 +1217,10 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
 
   /// Адрес устройства света в SLS-шлюзе (ieee/nwk/FriendlyName).
   final String? slsDev;
+
+  /// Имя состояния канала реле в SLS: 'state' для одноканальных,
+  /// 'state_l1'…'state_lN' для многоканальных.
+  final String slsChannel;
   final DateTime updatedAt;
   final bool deleted;
   const AquariumLight(
@@ -1211,6 +1232,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
       required this.endTime,
       this.haSwitchEntityId,
       this.slsDev,
+      required this.slsChannel,
       required this.updatedAt,
       required this.deleted});
   @override
@@ -1228,6 +1250,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
     if (!nullToAbsent || slsDev != null) {
       map['sls_dev'] = Variable<String>(slsDev);
     }
+    map['sls_channel'] = Variable<String>(slsChannel);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['deleted'] = Variable<bool>(deleted);
     return map;
@@ -1246,6 +1269,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
           : Value(haSwitchEntityId),
       slsDev:
           slsDev == null && nullToAbsent ? const Value.absent() : Value(slsDev),
+      slsChannel: Value(slsChannel),
       updatedAt: Value(updatedAt),
       deleted: Value(deleted),
     );
@@ -1263,6 +1287,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
       endTime: serializer.fromJson<String>(json['endTime']),
       haSwitchEntityId: serializer.fromJson<String?>(json['haSwitchEntityId']),
       slsDev: serializer.fromJson<String?>(json['slsDev']),
+      slsChannel: serializer.fromJson<String>(json['slsChannel']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deleted: serializer.fromJson<bool>(json['deleted']),
     );
@@ -1279,6 +1304,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
       'endTime': serializer.toJson<String>(endTime),
       'haSwitchEntityId': serializer.toJson<String?>(haSwitchEntityId),
       'slsDev': serializer.toJson<String?>(slsDev),
+      'slsChannel': serializer.toJson<String>(slsChannel),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deleted': serializer.toJson<bool>(deleted),
     };
@@ -1293,6 +1319,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
           String? endTime,
           Value<String?> haSwitchEntityId = const Value.absent(),
           Value<String?> slsDev = const Value.absent(),
+          String? slsChannel,
           DateTime? updatedAt,
           bool? deleted}) =>
       AquariumLight(
@@ -1306,6 +1333,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
             ? haSwitchEntityId.value
             : this.haSwitchEntityId,
         slsDev: slsDev.present ? slsDev.value : this.slsDev,
+        slsChannel: slsChannel ?? this.slsChannel,
         updatedAt: updatedAt ?? this.updatedAt,
         deleted: deleted ?? this.deleted,
       );
@@ -1322,6 +1350,8 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
           ? data.haSwitchEntityId.value
           : this.haSwitchEntityId,
       slsDev: data.slsDev.present ? data.slsDev.value : this.slsDev,
+      slsChannel:
+          data.slsChannel.present ? data.slsChannel.value : this.slsChannel,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
     );
@@ -1338,6 +1368,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
           ..write('endTime: $endTime, ')
           ..write('haSwitchEntityId: $haSwitchEntityId, ')
           ..write('slsDev: $slsDev, ')
+          ..write('slsChannel: $slsChannel, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted')
           ..write(')'))
@@ -1346,7 +1377,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
 
   @override
   int get hashCode => Object.hash(id, aquariumId, lightType, powerW, startTime,
-      endTime, haSwitchEntityId, slsDev, updatedAt, deleted);
+      endTime, haSwitchEntityId, slsDev, slsChannel, updatedAt, deleted);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1359,6 +1390,7 @@ class AquariumLight extends DataClass implements Insertable<AquariumLight> {
           other.endTime == this.endTime &&
           other.haSwitchEntityId == this.haSwitchEntityId &&
           other.slsDev == this.slsDev &&
+          other.slsChannel == this.slsChannel &&
           other.updatedAt == this.updatedAt &&
           other.deleted == this.deleted);
 }
@@ -1372,6 +1404,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
   final Value<String> endTime;
   final Value<String?> haSwitchEntityId;
   final Value<String?> slsDev;
+  final Value<String> slsChannel;
   final Value<DateTime> updatedAt;
   final Value<bool> deleted;
   final Value<int> rowid;
@@ -1384,6 +1417,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
     this.endTime = const Value.absent(),
     this.haSwitchEntityId = const Value.absent(),
     this.slsDev = const Value.absent(),
+    this.slsChannel = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deleted = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1397,6 +1431,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
     required String endTime,
     this.haSwitchEntityId = const Value.absent(),
     this.slsDev = const Value.absent(),
+    this.slsChannel = const Value.absent(),
     required DateTime updatedAt,
     this.deleted = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1416,6 +1451,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
     Expression<String>? endTime,
     Expression<String>? haSwitchEntityId,
     Expression<String>? slsDev,
+    Expression<String>? slsChannel,
     Expression<DateTime>? updatedAt,
     Expression<bool>? deleted,
     Expression<int>? rowid,
@@ -1429,6 +1465,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
       if (endTime != null) 'end_time': endTime,
       if (haSwitchEntityId != null) 'ha_switch_entity_id': haSwitchEntityId,
       if (slsDev != null) 'sls_dev': slsDev,
+      if (slsChannel != null) 'sls_channel': slsChannel,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deleted != null) 'deleted': deleted,
       if (rowid != null) 'rowid': rowid,
@@ -1444,6 +1481,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
       Value<String>? endTime,
       Value<String?>? haSwitchEntityId,
       Value<String?>? slsDev,
+      Value<String>? slsChannel,
       Value<DateTime>? updatedAt,
       Value<bool>? deleted,
       Value<int>? rowid}) {
@@ -1456,6 +1494,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
       endTime: endTime ?? this.endTime,
       haSwitchEntityId: haSwitchEntityId ?? this.haSwitchEntityId,
       slsDev: slsDev ?? this.slsDev,
+      slsChannel: slsChannel ?? this.slsChannel,
       updatedAt: updatedAt ?? this.updatedAt,
       deleted: deleted ?? this.deleted,
       rowid: rowid ?? this.rowid,
@@ -1489,6 +1528,9 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
     if (slsDev.present) {
       map['sls_dev'] = Variable<String>(slsDev.value);
     }
+    if (slsChannel.present) {
+      map['sls_channel'] = Variable<String>(slsChannel.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -1512,6 +1554,7 @@ class AquariumLightsCompanion extends UpdateCompanion<AquariumLight> {
           ..write('endTime: $endTime, ')
           ..write('haSwitchEntityId: $haSwitchEntityId, ')
           ..write('slsDev: $slsDev, ')
+          ..write('slsChannel: $slsChannel, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
           ..write('rowid: $rowid')
@@ -7004,6 +7047,7 @@ typedef $$AquariumLightsTableCreateCompanionBuilder = AquariumLightsCompanion
   required String endTime,
   Value<String?> haSwitchEntityId,
   Value<String?> slsDev,
+  Value<String> slsChannel,
   required DateTime updatedAt,
   Value<bool> deleted,
   Value<int> rowid,
@@ -7018,6 +7062,7 @@ typedef $$AquariumLightsTableUpdateCompanionBuilder = AquariumLightsCompanion
   Value<String> endTime,
   Value<String?> haSwitchEntityId,
   Value<String?> slsDev,
+  Value<String> slsChannel,
   Value<DateTime> updatedAt,
   Value<bool> deleted,
   Value<int> rowid,
@@ -7073,6 +7118,9 @@ class $$AquariumLightsTableFilterComposer
 
   ColumnFilters<String> get slsDev => $composableBuilder(
       column: $table.slsDev, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get slsChannel => $composableBuilder(
+      column: $table.slsChannel, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
@@ -7132,6 +7180,9 @@ class $$AquariumLightsTableOrderingComposer
   ColumnOrderings<String> get slsDev => $composableBuilder(
       column: $table.slsDev, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get slsChannel => $composableBuilder(
+      column: $table.slsChannel, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 
@@ -7188,6 +7239,9 @@ class $$AquariumLightsTableAnnotationComposer
 
   GeneratedColumn<String> get slsDev =>
       $composableBuilder(column: $table.slsDev, builder: (column) => column);
+
+  GeneratedColumn<String> get slsChannel => $composableBuilder(
+      column: $table.slsChannel, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -7248,6 +7302,7 @@ class $$AquariumLightsTableTableManager extends RootTableManager<
             Value<String> endTime = const Value.absent(),
             Value<String?> haSwitchEntityId = const Value.absent(),
             Value<String?> slsDev = const Value.absent(),
+            Value<String> slsChannel = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<bool> deleted = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -7261,6 +7316,7 @@ class $$AquariumLightsTableTableManager extends RootTableManager<
             endTime: endTime,
             haSwitchEntityId: haSwitchEntityId,
             slsDev: slsDev,
+            slsChannel: slsChannel,
             updatedAt: updatedAt,
             deleted: deleted,
             rowid: rowid,
@@ -7274,6 +7330,7 @@ class $$AquariumLightsTableTableManager extends RootTableManager<
             required String endTime,
             Value<String?> haSwitchEntityId = const Value.absent(),
             Value<String?> slsDev = const Value.absent(),
+            Value<String> slsChannel = const Value.absent(),
             required DateTime updatedAt,
             Value<bool> deleted = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -7287,6 +7344,7 @@ class $$AquariumLightsTableTableManager extends RootTableManager<
             endTime: endTime,
             haSwitchEntityId: haSwitchEntityId,
             slsDev: slsDev,
+            slsChannel: slsChannel,
             updatedAt: updatedAt,
             deleted: deleted,
             rowid: rowid,

@@ -49,6 +49,10 @@ class AquariumLights extends Table {
   /// Адрес устройства света в SLS-шлюзе (ieee/nwk/FriendlyName).
   TextColumn get slsDev => text().nullable()();
 
+  /// Имя состояния канала реле в SLS: 'state' для одноканальных,
+  /// 'state_l1'…'state_lN' для многоканальных.
+  TextColumn get slsChannel => text().withDefault(const Constant('state'))();
+
   DateTimeColumn get updatedAt => dateTime()();
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();
 

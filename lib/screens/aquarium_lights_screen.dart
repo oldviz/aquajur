@@ -33,6 +33,7 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
   bool _isSaving = false;
   String? _globalSlsUrl;
   String? _globalSlsToken;
+  final Map<_LightEntry, String> _signal = {};
 
   bool get _isSls => widget.aquarium.smartBackend == 'sls';
 
@@ -68,7 +69,92 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
     final picked = await pickSlsDevice(context, baseUrl: url, token: token);
     if (picked != null && mounted) {
       setState(() => entry.slsDev.text = picked);
+      _refreshSignal(entry);
     }
+  }
+
+  /// Выбор канала многоканального реле: имена состояний берём
+  /// из списка устройств шлюза (state, state_l1…).
+  Future<void> _pickChannel(_LightEntry entry) async {
+    final url = SlsService.effective(widget.aquarium.slsBaseUrl, _globalSlsUrl);
+    final token = SlsService.effective(widget.aquarium.slsToken, _globalSlsToken);
+    final dev = entry.slsDev.text.trim();
+    if (url == null || token == null || dev.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Сначала выберите устройство SLS')),
+      );
+      return;
+    }
+    try {
+      final devices = await SlsService.fetchDevices(url, token);
+      List<String> channels = const [];
+      for (final d in devices) {
+        if (d.address == dev) {
+          channels = d.channels;
+          break;
+        }
+      }
+      if (!mounted) return;
+      if (channels.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Каналы не обнаружены. Введите имя состояния '
+                'вручную, например state_l1.'),
+          ),
+        );
+        return;
+      }
+      final picked = await showModalBottomSheet<String>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Text(
+                  'Канал реле',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(ctx).colorScheme.onSurface,
+                  ),
+                ),
+              ),
+              for (final c in channels)
+                ListTile(
+                  dense: true,
+                  title: Text(c),
+                  onTap: () => Navigator.pop(ctx, c),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (picked != null && mounted) {
+        setState(() => entry.slsChannel.text = picked);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось получить каналы: $e')),
+      );
+    }
+  }
+
+  /// Уровень сигнала устройства (linkquality).
+  Future<void> _refreshSignal(_LightEntry entry) async {
+    final url = SlsService.effective(widget.aquarium.slsBaseUrl, _globalSlsUrl);
+    final token = SlsService.effective(widget.aquarium.slsToken, _globalSlsToken);
+    final dev = entry.slsDev.text.trim();
+    if (url == null || token == null || dev.isEmpty) return;
+    final values =
+        await SlsService.fetchDeviceValues(url, token, dev, ['linkquality']);
+    if (!mounted) return;
+    setState(() {
+      _signal[entry] = values['linkquality']?.toString() ?? '—';
+    });
   }
 
   @override
@@ -97,9 +183,11 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
             endTime: light.endTime,
             switchEntityText: light.haSwitchEntityId ?? '',
             slsDevText: light.slsDev ?? '',
+            slsChannelText: light.slsChannel,
             origStartTime: light.startTime,
             origEndTime: light.endTime,
             origSlsDev: light.slsDev ?? '',
+            origSlsChannel: light.slsChannel,
           ),
         )
         .toList();
@@ -108,6 +196,15 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
       _lights = entries;
       _isLoading = false;
     });
+
+    // Уровень сигнала для привязанных SLS-устройств.
+    if (_isSls) {
+      for (final entry in entries) {
+        if (entry.slsDev.text.trim().isNotEmpty) {
+          _refreshSignal(entry);
+        }
+      }
+    }
   }
 
   void _addLight() {
@@ -228,9 +325,10 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
           savedId,
           _emptyToNull(entry.switchEntity),
         );
-        await widget.db.updateLightSlsDev(
+        await widget.db.updateLightSlsBinding(
           savedId,
           _emptyToNull(entry.slsDev),
+          entry.slsChannel.text,
         );
 
         keptLightIds.add(savedId);
@@ -257,10 +355,14 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
             // Не трогаем cron на шлюзе, если расписание не менялось:
             // пользователь мог просто зайти посмотреть и сохранить.
             final dev = _emptyToNull(entry.slsDev) ?? '';
+            final channel = entry.slsChannel.text.trim().isEmpty
+                ? 'state'
+                : entry.slsChannel.text.trim();
             final changed = entry.isNew ||
                 entry.startTime != entry.origStartTime ||
                 entry.endTime != entry.origEndTime ||
-                dev != entry.origSlsDev.trim();
+                dev != entry.origSlsDev.trim() ||
+                channel != entry.origSlsChannel.trim();
             if (!changed) continue;
             final ok = await SlsService.applyLightSchedule(
               url,
@@ -269,6 +371,7 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
               dev: dev,
               startTime: entry.startTime,
               endTime: entry.endTime,
+              stateName: channel,
             );
             if (!ok) failed++;
           }
@@ -521,24 +624,82 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
                               const SizedBox(height: 10),
                               if (widget.aquarium.smartBackend != 'off')
                                 _isSls
-                                    ? TextField(
-                                        controller: entry.slsDev,
-                                        decoration: InputDecoration(
-                                          labelText: 'Адрес устройства SLS',
-                                          hintText: '0x00124b00...',
-                                          border: const OutlineInputBorder(),
-                                          isDense: true,
-                                          suffixIcon: IconButton(
-                                            onPressed: () =>
-                                                _pickLightDevice(entry),
-                                            tooltip:
-                                                'Выбрать из списка устройств',
-                                            icon: Icon(
-                                              Icons.list,
-                                              color: colorScheme.primary,
+                                    ? Column(
+                                        children: [
+                                          TextField(
+                                            controller: entry.slsDev,
+                                            decoration: InputDecoration(
+                                              labelText: 'Адрес устройства SLS',
+                                              hintText: '0x00124b00...',
+                                              border: const OutlineInputBorder(),
+                                              isDense: true,
+                                              suffixIcon: IconButton(
+                                                onPressed: () =>
+                                                    _pickLightDevice(entry),
+                                                tooltip:
+                                                    'Выбрать из списка устройств',
+                                                icon: Icon(
+                                                  Icons.list,
+                                                  color: colorScheme.primary,
+                                                ),
+                                              ),
                                             ),
                                           ),
-                                        ),
+                                          const SizedBox(height: 8),
+                                          // Канал многоканального реле.
+                                          TextField(
+                                            controller: entry.slsChannel,
+                                            decoration: InputDecoration(
+                                              labelText:
+                                                  'Канал реле (состояние)',
+                                              hintText: 'state или state_l1',
+                                              border: const OutlineInputBorder(),
+                                              isDense: true,
+                                              suffixIcon: IconButton(
+                                                onPressed: () =>
+                                                    _pickChannel(entry),
+                                                tooltip: 'Выбрать канал',
+                                                icon: Icon(
+                                                  Icons.tune,
+                                                  color: colorScheme.primary,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Row(
+                                            children: [
+                                              Icon(
+                                                Icons.signal_cellular_alt,
+                                                size: 14,
+                                                color:
+                                                    colorScheme.onSurfaceVariant,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                'Сигнал: ${_signal[entry] ?? '—'}',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                              ),
+                                              const Spacer(),
+                                              IconButton(
+                                                onPressed: () =>
+                                                    _refreshSignal(entry),
+                                                tooltip: 'Обновить сигнал',
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                icon: Icon(
+                                                  Icons.refresh,
+                                                  size: 16,
+                                                  color: colorScheme.primary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       )
                                     : TextField(
                                         controller: entry.switchEntity,
@@ -576,6 +737,7 @@ class _LightEntry {
   final TextEditingController power;
   final TextEditingController switchEntity;
   final TextEditingController slsDev;
+  final TextEditingController slsChannel;
 
   String startTime;
   String endTime;
@@ -585,6 +747,7 @@ class _LightEntry {
   final String origStartTime;
   final String origEndTime;
   final String origSlsDev;
+  final String origSlsChannel;
   final bool isNew;
 
   bool _disposed = false;
@@ -595,18 +758,22 @@ class _LightEntry {
     String powerText = '',
     String switchEntityText = '',
     String slsDevText = '',
+    String slsChannelText = 'state',
     this.startTime = '08:00',
     this.endTime = '20:00',
     String? origStartTime,
     String? origEndTime,
     this.origSlsDev = '',
+    String? origSlsChannel,
     this.isNew = false,
   })  : type = TextEditingController(text: typeText),
         power = TextEditingController(text: powerText),
         switchEntity = TextEditingController(text: switchEntityText),
         slsDev = TextEditingController(text: slsDevText),
+        slsChannel = TextEditingController(text: slsChannelText),
         origStartTime = origStartTime ?? startTime,
-        origEndTime = origEndTime ?? endTime;
+        origEndTime = origEndTime ?? endTime,
+        origSlsChannel = origSlsChannel ?? slsChannelText;
 
   void dispose() {
     if (_disposed) return;
@@ -615,6 +782,7 @@ class _LightEntry {
     power.dispose();
     switchEntity.dispose();
     slsDev.dispose();
+    slsChannel.dispose();
   }
 }
 

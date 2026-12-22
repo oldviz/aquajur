@@ -16,11 +16,11 @@ extension LightsRepo on AppDatabase {
 
   /// Сохраняет светильник и возвращает его фактический id.
   ///
-  /// ВАЖНО: при обновлении существующего светильника, если
-  /// [haSwitchEntityId] не передан (null), текущая привязка выключателя
-  /// СОХРАНЯЕТСЯ. Форма аквариума ничего не знает об этом поле и не
-  /// должна его затирать. Явная очистка привязки — только через
-  /// [updateLightSwitch].
+  /// ВАЖНО: при обновлении существующего светильника непереданные
+  /// привязки (HA entity, SLS устройство/канал) СОХРАНЯЮТСЯ. Форма
+  /// аквариума ничего не знает об этих полях и не должна их затирать.
+  /// Явная очистка привязки — только через [updateLightSwitch] /
+  /// [updateLightSlsBinding].
   Future<String> upsertLight(
     String aquariumId,
     String? id,
@@ -34,11 +34,15 @@ extension LightsRepo on AppDatabase {
     final lightId = id ?? newId();
 
     var switchEntityId = haSwitchEntityId;
-    if (id != null && haSwitchEntityId == null) {
+    String? slsDev;
+    var slsChannel = 'state';
+    if (id != null) {
       final existing = await (select(aquariumLights)
             ..where((t) => t.id.equals(id)))
           .getSingleOrNull();
-      switchEntityId = existing?.haSwitchEntityId;
+      switchEntityId ??= existing?.haSwitchEntityId;
+      slsDev = existing?.slsDev;
+      slsChannel = existing?.slsChannel ?? 'state';
     }
 
     await into(aquariumLights).insert(
@@ -50,6 +54,8 @@ extension LightsRepo on AppDatabase {
         startTime: start,
         endTime: end,
         haSwitchEntityId: Value(switchEntityId),
+        slsDev: Value(slsDev),
+        slsChannel: Value(slsChannel),
         updatedAt: now,
         deleted: const Value(false),
       ),
@@ -67,11 +73,16 @@ extension LightsRepo on AppDatabase {
     updatedAt: Value(DateTime.now()),
   ));
 
-  /// Обновляет только адрес устройства света в SLS-шлюзе.
-  Future<void> updateLightSlsDev(String lightId, String? dev) =>
+  /// Обновляет привязку SLS: адрес устройства и имя состояния канала.
+  Future<void> updateLightSlsBinding(
+    String lightId,
+    String? dev,
+    String channel,
+  ) =>
       (update(aquariumLights)..where((t) => t.id.equals(lightId)))
           .write(AquariumLightsCompanion(
     slsDev: Value(dev),
+    slsChannel: Value(channel.trim().isEmpty ? 'state' : channel.trim()),
     updatedAt: Value(DateTime.now()),
   ));
 

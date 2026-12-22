@@ -11,10 +11,14 @@ class SlsDevice {
   final String name;
   final String model;
 
+  /// Имена состояний каналов реле: state, state_l1…state_lN.
+  final List<String> channels;
+
   const SlsDevice({
     required this.address,
     required this.name,
     required this.model,
+    this.channels = const [],
   });
 }
 
@@ -109,20 +113,22 @@ class SlsService {
   }
 
   /// true = включён, false = выключен, null = недоступен.
+  /// [stateName] — имя состояния канала реле ('state', 'state_l1'…).
   static Future<bool?> fetchSwitchState(
     String baseUrl,
     String token,
-    String dev,
-  ) async {
+    String dev, {
+    String stateName = 'state',
+  }) async {
     try {
       final response = await http.get(
         _uri(baseUrl, token, '/api/zigbee', {
           'dev': dev,
           'action': 'getStateValue',
-          'name': 'state',
+          'name': stateName,
         }),
       ).timeout(const Duration(seconds: 10));
-      final value = _extractValue(response, 'state');
+      final value = _extractValue(response, stateName);
       if (value is bool) return value;
       final state = value?.toString().toLowerCase();
       if (state == 'on' || state == 'true') return true;
@@ -135,18 +141,20 @@ class SlsService {
   }
 
   /// Включение/выключение устройства (реле, розетка, свет).
+  /// [stateName] — имя состояния канала реле ('state', 'state_l1'…).
   static Future<bool> setSwitch(
     String baseUrl,
     String token,
     String dev,
-    bool turnOn,
-  ) async {
+    bool turnOn, {
+    String stateName = 'state',
+  }) async {
     try {
       final response = await http.get(
         _uri(baseUrl, token, '/api/zigbee', {
           'dev': dev,
           'action': 'setState',
-          'name': 'state',
+          'name': stateName,
           'value': turnOn ? 'ON' : 'OFF',
         }),
       ).timeout(const Duration(seconds: 10));
@@ -156,6 +164,42 @@ class SlsService {
       return false;
     }
   }
+
+  /// Значения состояний устройства (температура, батарея, сигнал…).
+  /// Отсутствующие/недоступные состояния в результат не попадают.
+  static Future<Map<String, dynamic>> fetchDeviceValues(
+    String baseUrl,
+    String token,
+    String dev,
+    List<String> names,
+  ) async {
+    final result = <String, dynamic>{};
+    await Future.wait(names.map((name) async {
+      try {
+        final response = await http.get(
+          _uri(baseUrl, token, '/api/zigbee', {
+            'dev': dev,
+            'action': 'getStateValue',
+            'name': name,
+          }),
+        ).timeout(const Duration(seconds: 10));
+        final value = _extractValue(response, name);
+        if (value != null) result[name] = value;
+      } catch (e) {
+        debugPrint('SLS: ошибка чтения $name у $dev: $e');
+      }
+    }));
+    return result;
+  }
+
+  /// Показатели датчика: температура, батарея (%), уровень сигнала.
+  static Future<Map<String, dynamic>> fetchSensorInfo(
+    String baseUrl,
+    String token,
+    String dev,
+  ) =>
+      fetchDeviceValues(
+          baseUrl, token, dev, ['temperature', 'battery', 'linkquality']);
 
   /// Список устройств шлюза для выбора в настройках.
   /// Формат ответа у прошивок разный: массив устройств, объект
@@ -212,10 +256,27 @@ class SlsService {
               ? nwk
               : (friendly.isNotEmpty ? friendly : (fallbackAddress ?? '')));
       if (address.isEmpty) return;
+
+      // Каналы реле: ключи state/state_lN в самом устройстве
+      // или в его объекте states.
+      final channels = <String>{};
+      final stateKey = RegExp(r'^state(_l\d+)?$');
+      for (final key in raw.keys) {
+        if (stateKey.hasMatch(key.toString())) channels.add(key.toString());
+      }
+      final states = raw['states'];
+      if (states is Map) {
+        for (final key in states.keys) {
+          if (stateKey.hasMatch(key.toString())) channels.add(key.toString());
+        }
+      }
+      final sortedChannels = channels.toList()..sort();
+
       devices.add(SlsDevice(
         address: address,
         name: friendly.isNotEmpty ? friendly : address,
         model: model,
+        channels: sortedChannels,
       ));
     }
 
@@ -348,6 +409,7 @@ end
     required String dev,
     required String startTime,
     required String endTime,
+    String stateName = 'state',
   }) async {
     final name = 'aq_light_$lightId';
     if (dev.trim().isEmpty) {
@@ -357,9 +419,9 @@ end
     final off = _parseHm(endTime);
     if (on == null || off == null) return false;
     final code = 'scripts.removeCron("$name")\n'
-        "scripts.addCron('#zigbee.set(\"$dev\",\"state\",\"ON\")', "
+        "scripts.addCron('#zigbee.set(\"$dev\",\"$stateName\",\"ON\")', "
         '"${on.$2} ${on.$1} * * *")\n'
-        "scripts.addCron('#zigbee.set(\"$dev\",\"state\",\"OFF\")', "
+        "scripts.addCron('#zigbee.set(\"$dev\",\"$stateName\",\"OFF\")', "
         '"${off.$2} ${off.$1} * * *")';
     return evalCode(baseUrl, token, code);
   }

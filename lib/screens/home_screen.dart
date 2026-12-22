@@ -206,7 +206,8 @@ class _HomeScreenState extends State<HomeScreen> {
           final binding = (isSls ? l.slsDev : l.haSwitchEntityId)!.trim();
           pending.add(
             (isSls
-                    ? SlsService.fetchSwitchState(url, token, binding)
+                    ? SlsService.fetchSwitchState(url, token, binding,
+                        stateName: l.slsChannel)
                     : HaService.fetchSwitchState(url, token, binding))
                 .then((s) {
               if (s != null) {
@@ -265,7 +266,8 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     final ok = isSls
-        ? await SlsService.setSwitch(url, token, entityId, target)
+        ? await SlsService.setSwitch(url, token, entityId, target,
+            stateName: light.slsChannel)
         : await HaService.setSwitch(url, token, entityId, target);
     if (!ok && mounted) {
       setState(() {
