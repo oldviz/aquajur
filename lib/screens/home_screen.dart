@@ -31,8 +31,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, Map<String, bool>> _lightStates = {};
 
   /// Последняя отправленная команда света (по id светильника):
-  /// если состояние с шлюза не читается, тапы чередуются от неё.
-  final Map<String, bool> _lastCommanded = {};
+  /// состояние, время и бэкенд. Пока кэш шлюза не обновился после
+  /// команды, иконка показывает команду, а не устаревшее чтение.
+  final Map<String, ({bool state, DateTime at, bool sls})> _lastCommand = {};
+
+  /// Сколько после команды доверяем ей, а не чтению кэша шлюза.
+  static const _commandGrace = Duration(seconds: 15);
   String? _globalHaUrl;
   String? _globalHaToken;
   String? _globalSlsUrl;
@@ -225,10 +229,35 @@ class _HomeScreenState extends State<HomeScreen> {
       await Future.wait(pending);
 
       if (!mounted) return;
+
+      // Иконки света: не затираем свежую команду устаревшим чтением
+      // кэша шлюза и не сбрасываем иконку при пустом чтении.
+      final now = DateTime.now();
+      final newStates = <String, Map<String, bool>>{};
+      for (final entry in lightsMap.entries) {
+        final aqId = entry.key;
+        for (final l in entry.value) {
+          final read = statesMap[aqId]?[l.id];
+          final cmd = _lastCommand[l.id];
+          final bool? value;
+          if (cmd != null &&
+              cmd.sls &&
+              now.difference(cmd.at) < _commandGrace) {
+            // Кэш шлюза отстаёт после команды — показываем команду.
+            value = cmd.state;
+          } else {
+            value = read ?? _lightStates[aqId]?[l.id] ?? cmd?.state;
+          }
+          if (value != null) {
+            newStates.putIfAbsent(aqId, () => {})[l.id] = value;
+          }
+        }
+      }
+
       setState(() {
         _temperatures = temps;
         _lights = lightsMap;
-        _lightStates = statesMap;
+        _lightStates = newStates;
         _isRefreshing = false;
       });
     } catch (e) {
@@ -265,14 +294,15 @@ class _HomeScreenState extends State<HomeScreen> {
     // Текущее состояние: прочитанное с сервера, иначе последняя
     // отправленная команда, иначе «выключено».
     final current = _lightStates[a.id]?[light.id] ??
-        _lastCommanded[light.id] ??
+        _lastCommand[light.id]?.state ??
         false;
     final target = !current;
 
     setState(() {
       _lightStates.putIfAbsent(a.id, () => {})[light.id] = target;
     });
-    _lastCommanded[light.id] = target;
+    _lastCommand[light.id] =
+        (state: target, at: DateTime.now(), sls: isSls);
 
     // Всегда явное ON/OFF (не TOGGLE): повтор команды идемпотентен,
     // поэтому каскад GET→POST→Lua не переключает свет дважды.
@@ -284,7 +314,8 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _lightStates[a.id]?[light.id] = current;
       });
-      _lastCommanded[light.id] = current;
+      _lastCommand[light.id] =
+          (state: current, at: DateTime.now(), sls: isSls);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Не удалось переключить «${light.lightType}»')),
       );
