@@ -468,8 +468,13 @@ end
   }
 
   /// Расписание света на шлюзе из интервалов светильника (HH:MM).
-  /// Пустой [dev] снимает расписание. Правила — inline-cron, переживают
-  /// перезагрузку шлюза; время шлюза должно быть синхронизировано (NTP).
+  /// Пустой [dev] снимает расписание.
+  ///
+  /// Используем ИМЕННОЙ скрипт `aq_light_<id>.lua` + cron по имени
+  /// (документированный паттерн «aquarium»): файл виден в Actions→Files,
+  /// а removeCron по имени корректно обновляет расписание. Inline-cron
+  /// ('#zigbee.set(...)') файлов не создаёт и по имени не удаляется.
+  /// Время шлюза должно быть синхронизировано (NTP).
   static Future<bool> applyLightSchedule(
     String baseUrl,
     String token,
@@ -486,12 +491,76 @@ end
     final on = _parseHm(startTime);
     final off = _parseHm(endTime);
     if (on == null || off == null) return false;
+
+    final script = '''
+-- Расписание света. Развёрнуто приложением Aquarium Journal.
+local dev = "$dev"
+local ch = "$stateName"
+if Event.Time.hour == ${on.$1} and Event.Time.min == ${on.$2} then
+  zigbee.set(dev, ch, "ON")
+elseif Event.Time.hour == ${off.$1} and Event.Time.min == ${off.$2} then
+  zigbee.set(dev, ch, "OFF")
+end
+''';
+    final wrote = await writeFile(baseUrl, token, '/int/$name.lua', script);
+    if (!wrote) {
+      await SmartHomeLog.add('SLS', 'error',
+          'Расписание $name: шлюз не принял файл скрипта');
+      return false;
+    }
+
+    final onCron = '${on.$2} ${on.$1} * * *';
+    final offCron = '${off.$2} ${off.$1} * * *';
     final code = 'scripts.removeCron("$name")\n'
-        "scripts.addCron('#zigbee.set(\"$dev\",\"$stateName\",\"ON\")', "
-        '"${on.$2} ${on.$1} * * *")\n'
-        "scripts.addCron('#zigbee.set(\"$dev\",\"$stateName\",\"OFF\")', "
-        '"${off.$2} ${off.$1} * * *")';
-    return evalCode(baseUrl, token, code);
+        'scripts.addCron("$name", "$onCron")\n'
+        'scripts.addCron("$name", "$offCron")';
+    final ok = await evalCode(baseUrl, token, code);
+    if (!ok) {
+      await SmartHomeLog.add('SLS', 'error',
+          'Расписание $name: шлюз отклонил команды cron (evalCode)');
+      return false;
+    }
+
+    // Контрольное чтение списка скриптов — видно, лёг ли cron.
+    final confirmed = await _cronPresent(baseUrl, token, name, [onCron, offCron]);
+    await SmartHomeLog.add(
+      'SLS',
+      confirmed ? 'ok' : 'error',
+      'Расписание $name ($startTime–$endTime, канал $stateName): '
+      '${confirmed ? 'подтверждено шлюзом' : 'команды приняты, но cron не найден в списке скриптов'}',
+    );
+    return ok;
+  }
+
+  /// Есть ли у скрипта [name] все указанные cron-расписания
+  /// (GET /api/scripts). Формат ответа у прошивок разный — разбираем
+  /// и массив, и обёртку result/scripts.
+  static Future<bool> _cronPresent(
+    String baseUrl,
+    String token,
+    String name,
+    List<String> schedules,
+  ) async {
+    try {
+      final resp = await http
+          .get(_uri(baseUrl, token, '/api/scripts'))
+          .timeout(const Duration(seconds: 10));
+      if (resp.statusCode != 200) return false;
+      dynamic data = jsonDecode(resp.body);
+      if (data is Map) data = data['result'] ?? data['scripts'];
+      if (data is! List) return false;
+      for (final s in data) {
+        if (s is Map && s['name'] == name) {
+          final cron = s['cron'];
+          if (cron is List) {
+            return schedules.every(cron.contains);
+          }
+        }
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
   }
 
   static (int, int)? _parseHm(String value) {

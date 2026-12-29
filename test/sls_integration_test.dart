@@ -24,6 +24,7 @@ void main() {
   var nestedState = false;
   var failSetState = false;
   var failEval = false;
+  final crons = <String, List<String>>{};
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -31,6 +32,7 @@ void main() {
     lastSetStateName = null;
     lastEvalCode = null;
     files.clear();
+    crons.clear();
     devicesMode = 'wrapped';
     zigbeeRaw = false;
     nestedState = false;
@@ -69,13 +71,41 @@ void main() {
         return;
       }
 
-      // Запуск Lua-кода.
+      // Скрипты: evalCode (с реестром cron) и список скриптов.
       if (req.uri.path == '/api/scripts') {
-        lastEvalCode = q['plain'];
-        req.response
-          ..statusCode = 200
-          ..headers.contentType = io.ContentType.json
-          ..write(jsonEncode({'success': !failEval}));
+        if (q['action'] == 'evalCode') {
+          lastEvalCode = q['plain'];
+          if (!failEval) {
+            for (final line in (q['plain'] ?? '').split('\n')) {
+              final rm = RegExp(r'scripts\.removeCron\("([^"]+)"\)')
+                  .firstMatch(line);
+              if (rm != null) {
+                crons.remove(rm.group(1));
+                continue;
+              }
+              final add =
+                  RegExp(r'scripts\.addCron\("([^"]+)",\s*"([^"]+)"\)')
+                      .firstMatch(line);
+              if (add != null) {
+                crons
+                    .putIfAbsent(add.group(1)!, () => [])
+                    .add(add.group(2)!);
+              }
+            }
+          }
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = io.ContentType.json
+            ..write(jsonEncode({'success': !failEval}));
+        } else {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = io.ContentType.json
+            ..write(jsonEncode([
+              for (final e in crons.entries)
+                {'name': e.key, 'cron': e.value},
+            ]));
+        }
         await req.response.close();
         return;
       }
@@ -624,11 +654,15 @@ void main() {
           endTime: '20:30',
         );
         expect(ok, isTrue);
+        // Именной скрипт: файл + cron по имени (не inline).
+        final script = files['/int/aq_light_light1.lua'];
+        expect(script, contains('zigbee.set(dev, ch, "ON")'));
+        expect(script, contains('local dev = "0xabc"'));
         expect(lastEvalCode, contains('scripts.removeCron("aq_light_light1")'));
-        expect(lastEvalCode, contains('#zigbee.set("0xabc","state","ON")'));
-        expect(lastEvalCode, contains('"0 8 * * *"'));
-        expect(lastEvalCode, contains('#zigbee.set("0xabc","state","OFF")'));
-        expect(lastEvalCode, contains('"30 20 * * *"'));
+        expect(lastEvalCode, contains('scripts.addCron("aq_light_light1", "0 8 * * *")'));
+        expect(lastEvalCode, contains('scripts.addCron("aq_light_light1", "30 20 * * *")'));
+        // Контрольное чтение подтверждает оба расписания.
+        expect(crons['aq_light_light1'], ['0 8 * * *', '30 20 * * *']);
 
         final cleared = await SlsService.applyLightSchedule(
           baseUrl,
@@ -640,6 +674,7 @@ void main() {
         );
         expect(cleared, isTrue);
         expect(lastEvalCode, 'scripts.removeCron("aq_light_light1")');
+        expect(crons.containsKey('aq_light_light1'), isFalse);
       });
     });
   });
@@ -719,7 +754,8 @@ void main() {
         });
         await tester.pumpAndSettle();
         expect(lastEvalCode, contains('scripts.addCron'));
-        expect(lastEvalCode, contains('0xnew'));
+        // Адрес устройства теперь в файле скрипта, а не в cron-команде.
+        expect(files.values.any((c) => c.contains('local dev = "0xnew"')), isTrue);
       });
 
       // Догоняем таймауты автозапроса сигнала (10 с),
