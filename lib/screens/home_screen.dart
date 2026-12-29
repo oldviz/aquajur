@@ -44,6 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// чтобы иконки света реагировали на срабатывание расписания (cron).
   Timer? _pollTimer;
   AppLifecycleListener? _lifecycle;
+  bool _refreshInFlight = false;
   String? _globalHaUrl;
   String? _globalHaToken;
   String? _globalSlsUrl;
@@ -66,10 +67,10 @@ class _HomeScreenState extends State<HomeScreen> {
       _refreshHaStates();
     });
     _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) _refreshHaStates();
+      if (mounted) _refreshHaStates(silent: true);
     });
     _lifecycle = AppLifecycleListener(onResume: () {
-      if (mounted) _refreshHaStates();
+      if (mounted) _refreshHaStates(silent: true);
     });
   }
 
@@ -138,9 +139,12 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _resolve(String? local, String? global) =>
       HaService.effective(local, global);
 
-  Future<void> _refreshHaStates() async {
-    if (_isRefreshing) return;
-    setState(() => _isRefreshing = true);
+  Future<void> _refreshHaStates({bool silent = false}) async {
+    if (_refreshInFlight) return;
+    _refreshInFlight = true;
+    // Фоновый опрос (таймер/возврат в приложение) идёт без видимого
+    // индикатора — иначе экран «моргает» обновлением каждые 30 с.
+    if (!silent) setState(() => _isRefreshing = true);
 
     try {
       _globalHaUrl = await widget.db.getMeta('haBaseUrl');
@@ -279,6 +283,8 @@ class _HomeScreenState extends State<HomeScreen> {
       debugPrint('Ошибка обновления состояний HA: $e');
       if (!mounted) return;
       setState(() => _isRefreshing = false);
+    } finally {
+      _refreshInFlight = false;
     }
   }
 
