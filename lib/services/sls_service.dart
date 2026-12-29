@@ -15,11 +15,17 @@ class SlsDevice {
   /// Имена состояний каналов реле: state, state_l1…state_lN.
   final List<String> channels;
 
+  /// Текущие состояния устройства из списка шлюза (объект `st`):
+  /// на части прошивок HTTP getStateValue для реле не работает,
+  /// а список устройств состояния содержит.
+  final Map<String, dynamic> states;
+
   const SlsDevice({
     required this.address,
     required this.name,
     required this.model,
     this.channels = const [],
+    this.states = const {},
   });
 }
 
@@ -154,6 +160,10 @@ class SlsService {
 
   /// true = включён, false = выключен, null = недоступен.
   /// [stateName] — имя состояния канала реле ('state', 'state_l1'…).
+  ///
+  /// Сначала HTTP getStateValue (GET→POST); если прошивка его не
+  /// отдаёт для реле — берём состояние из списка устройств (объект `st`),
+  /// который на таких прошивках работает.
   static Future<bool?> fetchSwitchState(
     String baseUrl,
     String token,
@@ -161,11 +171,29 @@ class SlsService {
     String stateName = 'state',
   }) async {
     try {
-      return _asSwitch(await _readStateValue(baseUrl, token, dev, stateName));
+      final value = await _readStateValue(baseUrl, token, dev, stateName);
+      final parsed = _asSwitch(value);
+      if (parsed != null) return parsed;
+      final states = await fetchDeviceStates(baseUrl, token, dev);
+      return _asSwitch(states[stateName]);
     } catch (e) {
       debugPrint('SLS: ошибка состояния $dev: $e');
       return null;
     }
+  }
+
+  /// Состояния устройства из списка шлюза (объект `st`).
+  /// Пустая карта, если устройство не найдено.
+  static Future<Map<String, dynamic>> fetchDeviceStates(
+    String baseUrl,
+    String token,
+    String dev,
+  ) async {
+    final devices = await fetchDevices(baseUrl, token);
+    for (final d in devices) {
+      if (d.address == dev) return d.states;
+    }
+    return const {};
   }
 
   /// Включение/выключение устройства (реле, розетка, свет).
@@ -221,10 +249,8 @@ class SlsService {
     }
   }
 
-  /// Обнаружение каналов реле опросом кэша шлюза: какие имена
-  /// состояний (state, state_l1…state_l8) отдают значения.
-  /// Список устройств прошивки может не содержать состояний —
-  /// поэтому именно опрос, а не парсинг списка.
+  /// Обнаружение каналов реле: имена состояний (state, state_l1…l8),
+  /// которые отдают значения — опрос кэша + объект `st` списка устройств.
   static Future<List<String>> fetchDeviceChannels(
     String baseUrl,
     String token,
@@ -236,7 +262,10 @@ class SlsService {
       'state_l5', 'state_l6', 'state_l7', 'state_l8',
     ];
     final values = await fetchDeviceValues(baseUrl, token, dev, names);
-    final channels = values.keys.toList()..sort();
+    final channels = values.keys
+        .where((k) => RegExp(r'^state(_l\d+)?$').hasMatch(k))
+        .toList()
+      ..sort();
     return channels;
   }
 
@@ -257,6 +286,18 @@ class SlsService {
         debugPrint('SLS: ошибка чтения $name у $dev: $e');
       }
     }));
+    // Чего HTTP getStateValue не отдал — добираем из списка устройств.
+    final missing = names.where((n) => !result.containsKey(n)).toList();
+    if (missing.isNotEmpty) {
+      try {
+        final states = await fetchDeviceStates(baseUrl, token, dev);
+        for (final n in missing) {
+          if (states[n] != null) result[n] = states[n];
+        }
+      } catch (e) {
+        debugPrint('SLS: список устройств недоступен: $e');
+      }
+    }
     return result;
   }
 
@@ -325,18 +366,22 @@ class SlsService {
               : (friendly.isNotEmpty ? friendly : (fallbackAddress ?? '')));
       if (address.isEmpty) return;
 
-      // Каналы реле: ключи state/state_lN в самом устройстве
-      // или в его объекте states.
+      // Состояния устройства: в списке шлюза лежат в объекте `st`
+      // (реже `states`). Каналы реле — ключи state/state_lN.
+      final rawStates = (raw['st'] is Map ? raw['st'] : raw['states']) as Map?;
+      final states = <String, dynamic>{};
       final channels = <String>{};
       final stateKey = RegExp(r'^state(_l\d+)?$');
+      if (rawStates != null) {
+        for (final e in rawStates.entries) {
+          states[e.key.toString()] = e.value;
+          if (stateKey.hasMatch(e.key.toString())) {
+            channels.add(e.key.toString());
+          }
+        }
+      }
       for (final key in raw.keys) {
         if (stateKey.hasMatch(key.toString())) channels.add(key.toString());
-      }
-      final states = raw['states'];
-      if (states is Map) {
-        for (final key in states.keys) {
-          if (stateKey.hasMatch(key.toString())) channels.add(key.toString());
-        }
       }
       final sortedChannels = channels.toList()..sort();
 
@@ -345,6 +390,7 @@ class SlsService {
         name: friendly.isNotEmpty ? friendly : address,
         model: model,
         channels: sortedChannels,
+        states: states,
       ));
     }
 

@@ -24,6 +24,7 @@ void main() {
   var nestedState = false;
   var failSetState = false;
   var failEval = false;
+  var failGetState = false;
   final crons = <String, List<String>>{};
 
   setUp(() async {
@@ -38,6 +39,7 @@ void main() {
     nestedState = false;
     failSetState = false;
     failEval = false;
+    failGetState = false;
     server = await io.HttpServer.bind(io.InternetAddress.loopbackIPv4, 0);
     baseUrl = 'http://127.0.0.1:${server.port}';
     server.listen((req) async {
@@ -116,6 +118,11 @@ void main() {
           'ieeeAddr': '0xdef',
           'friendlyName': 'Датчик',
           'modelId': 'SNZB-02',
+          'st': {
+            'temperature': 25.3,
+            'battery': 87,
+            'linkquality': 120,
+          },
         };
         const deviceB = {
           'ieeeAddr': '0xabc',
@@ -123,6 +130,11 @@ void main() {
           'modelId': 'TS0001',
           'state_l1': 'OFF',
           'state_l2': 'ON',
+          'st': {
+            'state_l1': 'OFF',
+            'state_l2': 'ON',
+            'linkquality': 120,
+          },
         };
         switch (devicesMode) {
           case 'rawList':
@@ -174,7 +186,7 @@ void main() {
               'state_l1': 'ON',
               'state_l2': 'ON',
             };
-            if (!known.containsKey(name)) {
+            if (failGetState || !known.containsKey(name)) {
               body = {'success': false};
             } else if (nestedState && name == 'state_l2') {
               // Результат — объект состояний, а не скаляр.
@@ -379,6 +391,30 @@ void main() {
         final channels =
             await SlsService.fetchDeviceChannels(baseUrl, 'tok', '0xabc');
         expect(channels, ['state', 'state_l1', 'state_l2']);
+      });
+    });
+
+    test('состояние и каналы из списка (st), когда getStateValue сломан',
+        () async {
+      await withRealHttp(() async {
+        failGetState = true;
+        expect(
+          await SlsService.fetchSwitchState(baseUrl, 'tok', '0xabc',
+              stateName: 'state_l2'),
+          isTrue,
+        );
+        expect(
+          await SlsService.fetchSwitchState(baseUrl, 'tok', '0xabc',
+              stateName: 'state_l1'),
+          isFalse,
+        );
+        final channels =
+            await SlsService.fetchDeviceChannels(baseUrl, 'tok', '0xabc');
+        expect(channels, ['state_l1', 'state_l2']);
+        final info = await SlsService.fetchSensorInfo(baseUrl, 'tok', '0xdef');
+        expect(info['temperature'], 25.3);
+        expect(info['battery'], 87);
+        expect(info['linkquality'], 120);
       });
     });
 

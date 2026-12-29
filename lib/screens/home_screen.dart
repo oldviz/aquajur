@@ -1,4 +1,6 @@
 // lib/screens/home_screen.dart
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,6 +39,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Сколько после команды доверяем ей, а не чтению кэша шлюза.
   static const _commandGrace = Duration(seconds: 15);
+
+  /// Периодический опрос состояний, пока главный экран открыт:
+  /// чтобы иконки света реагировали на срабатывание расписания (cron).
+  Timer? _pollTimer;
+  AppLifecycleListener? _lifecycle;
   String? _globalHaUrl;
   String? _globalHaToken;
   String? _globalSlsUrl;
@@ -57,6 +64,12 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshHaStates();
+    });
+    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) _refreshHaStates();
+    });
+    _lifecycle = AppLifecycleListener(onResume: () {
+      if (mounted) _refreshHaStates();
     });
   }
 
@@ -111,6 +124,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
+    _lifecycle?.dispose();
     UiRefreshSignal.instance.removeListener(_onExternalRefresh);
     super.dispose();
   }
