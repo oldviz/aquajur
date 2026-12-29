@@ -170,19 +170,20 @@ class SlsService {
 
   /// Включение/выключение устройства (реле, розетка, свет).
   /// [stateName] — имя состояния канала реле ('state', 'state_l1'…).
-  /// [turnOn] = null — переключить в противоположное (TOGGLE).
+  /// [turnOn] — явное целевое состояние (ON/OFF), без TOGGLE.
   ///
   /// Совместимость с прошивками: HTTP GET → HTTP POST → нативная
-  /// Lua-команда zigbee.set через evalCode (работает, даже когда
-  /// HTTP setState в прошивке недоступен).
+  /// Lua-команда zigbee.set через evalCode. Все ступени ставят ОДНО
+  /// и то же явное значение, поэтому повтор идемпотентен и свет
+  /// не переключается дважды (TOGGLE инвертировал бы при каждой попытке).
   static Future<bool> setSwitch(
     String baseUrl,
     String token,
     String dev,
-    bool? turnOn, {
+    bool turnOn, {
     String stateName = 'state',
   }) async {
-    final value = turnOn == null ? 'TOGGLE' : (turnOn ? 'ON' : 'OFF');
+    final value = turnOn ? 'ON' : 'OFF';
     final params = {
       'dev': dev,
       'action': 'setState',
@@ -202,12 +203,8 @@ class SlsService {
       if (_isOk(postResp)) return true;
       last = 'POST HTTP ${postResp.statusCode}: ${_snippet(postResp.body)}';
 
-      // Lua-путь: TOGGLE делаем на стороне шлюза (читаем текущее
-      // значение и инвертируем), явное ON/OFF — напрямую.
-      final lua = turnOn == null
-          ? 'local v = zigbee.value("$dev", "$stateName")\n'
-              'zigbee.set("$dev", "$stateName", (v == "ON") and "OFF" or "ON")'
-          : 'zigbee.set("$dev", "$stateName", "$value")';
+      // Lua-путь: то же явное значение (идемпотентно).
+      final lua = 'zigbee.set("$dev", "$stateName", "$value")';
       if (await evalCode(baseUrl, token, lua)) return true;
 
       await SmartHomeLog.add(

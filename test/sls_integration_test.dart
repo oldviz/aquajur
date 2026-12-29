@@ -352,7 +352,7 @@ void main() {
       });
     });
 
-    test('состояние канала из вложенного объекта и TOGGLE', () async {
+    test('состояние канала из вложенного объекта', () async {
       await withRealHttp(() async {
         nestedState = true;
         expect(
@@ -360,13 +360,13 @@ void main() {
               stateName: 'state_l2'),
           isTrue,
         );
-        // turnOn = null → TOGGLE.
+        // Всегда явное значение, без TOGGLE.
         expect(
-          await SlsService.setSwitch(baseUrl, 'tok', '0xabc', null,
+          await SlsService.setSwitch(baseUrl, 'tok', '0xabc', false,
               stateName: 'state_l2'),
           isTrue,
         );
-        expect(lastSetStateValue, 'TOGGLE');
+        expect(lastSetStateValue, 'OFF');
       });
     });
 
@@ -395,14 +395,14 @@ void main() {
         );
         expect(lastEvalCode, contains('zigbee.set("0xabc", "state_l2", "ON")'));
 
-        // TOGGLE при неизвестном состоянии — инверсия на стороне Lua.
+        // Повтор той же команды идемпотентен (Lua ставит то же значение).
         expect(
-          await SlsService.setSwitch(baseUrl, 'tok', '0xabc', null,
+          await SlsService.setSwitch(baseUrl, 'tok', '0xabc', true,
               stateName: 'state_l2'),
           isTrue,
         );
-        expect(lastEvalCode, contains('zigbee.value("0xabc", "state_l2")'));
-        expect(lastEvalCode, contains('(v == "ON") and "OFF" or "ON"'));
+        expect(lastEvalCode, contains('zigbee.set("0xabc", "state_l2", "ON")'));
+        expect(lastEvalCode, isNot(contains('zigbee.value')));
       });
     });
   });

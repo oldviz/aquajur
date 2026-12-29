@@ -29,6 +29,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, double?> _temperatures = {};
   Map<String, List<AquariumLight>> _lights = {};
   Map<String, Map<String, bool>> _lightStates = {};
+
+  /// Последняя отправленная команда света (по id светильника):
+  /// если состояние с шлюза не читается, тапы чередуются от неё.
+  final Map<String, bool> _lastCommanded = {};
   String? _globalHaUrl;
   String? _globalHaToken;
   String? _globalSlsUrl;
@@ -258,38 +262,32 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    final known = _lightStates[a.id]?.containsKey(light.id) ?? false;
-    final current = _lightStates[a.id]?[light.id] ?? false;
+    // Текущее состояние: прочитанное с сервера, иначе последняя
+    // отправленная команда, иначе «выключено».
+    final current = _lightStates[a.id]?[light.id] ??
+        _lastCommanded[light.id] ??
+        false;
     final target = !current;
 
     setState(() {
       _lightStates.putIfAbsent(a.id, () => {})[light.id] = target;
     });
+    _lastCommanded[light.id] = target;
 
-    // SLS: если состояние неизвестно, шлём TOGGLE — иначе кнопка
-    // всегда слала бы ON и свет нельзя было бы выключить.
+    // Всегда явное ON/OFF (не TOGGLE): повтор команды идемпотентен,
+    // поэтому каскад GET→POST→Lua не переключает свет дважды.
     final ok = isSls
-        ? await SlsService.setSwitch(
-            url, token, entityId, known ? target : null,
+        ? await SlsService.setSwitch(url, token, entityId, target,
             stateName: light.slsChannel)
         : await HaService.setSwitch(url, token, entityId, target);
     if (!ok && mounted) {
       setState(() {
         _lightStates[a.id]?[light.id] = current;
       });
+      _lastCommanded[light.id] = current;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Не удалось переключить «${light.lightType}»')),
       );
-    } else if (ok && isSls && !known && mounted) {
-      // После TOGGLE читаем фактическое состояние, чтобы иконка не врала.
-      final actual = await SlsService.fetchSwitchState(
-          url, token, entityId,
-          stateName: light.slsChannel);
-      if (actual != null && mounted) {
-        setState(() {
-          _lightStates.putIfAbsent(a.id, () => {})[light.id] = actual;
-        });
-      }
     }
   }
 
