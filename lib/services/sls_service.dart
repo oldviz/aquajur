@@ -107,6 +107,29 @@ class SlsService {
     return null;
   }
 
+  static String _snippet(String body) =>
+      body.length > 160 ? '${body.substring(0, 160)}…' : body;
+
+  /// Читает состояние устройства: сначала GET, при пустом ответе — POST
+  /// (старые прошивки шлюза могут принимать только POST).
+  static Future<dynamic> _readStateValue(
+    String baseUrl,
+    String token,
+    String dev,
+    String name,
+  ) async {
+    final params = {'dev': dev, 'action': 'getStateValue', 'name': name};
+    final getResp = await http
+        .get(_uri(baseUrl, token, '/api/zigbee', params))
+        .timeout(const Duration(seconds: 10));
+    final value = _extractValue(getResp, name);
+    if (value != null) return value;
+    final postResp = await http
+        .post(_uri(baseUrl, token, '/api/zigbee', params))
+        .timeout(const Duration(seconds: 10));
+    return _extractValue(postResp, name);
+  }
+
   /// Температура из кэша шлюза (getStateValue).
   static Future<double?> fetchTemperature(
     Aquarium aquarium, {
@@ -122,14 +145,7 @@ class SlsService {
     }
 
     try {
-      final response = await http.get(
-        _uri(baseUrl, token, '/api/zigbee', {
-          'dev': dev,
-          'action': 'getStateValue',
-          'name': 'temperature',
-        }),
-      ).timeout(const Duration(seconds: 10));
-      return _asDouble(_extractValue(response, 'temperature'));
+      return _asDouble(await _readStateValue(baseUrl, token, dev, 'temperature'));
     } catch (e) {
       debugPrint('SLS: ошибка температуры ${aquarium.name}: $e');
       return null;
@@ -145,14 +161,7 @@ class SlsService {
     String stateName = 'state',
   }) async {
     try {
-      final response = await http.get(
-        _uri(baseUrl, token, '/api/zigbee', {
-          'dev': dev,
-          'action': 'getStateValue',
-          'name': stateName,
-        }),
-      ).timeout(const Duration(seconds: 10));
-      return _asSwitch(_extractValue(response, stateName));
+      return _asSwitch(await _readStateValue(baseUrl, token, dev, stateName));
     } catch (e) {
       debugPrint('SLS: ошибка состояния $dev: $e');
       return null;
@@ -161,8 +170,11 @@ class SlsService {
 
   /// Включение/выключение устройства (реле, розетка, свет).
   /// [stateName] — имя состояния канала реле ('state', 'state_l1'…).
-  /// [turnOn] = null шлёт TOGGLE — полезно, когда текущее состояние
-  /// неизвестно (иначе кнопка всегда слала бы ON).
+  /// [turnOn] = null — переключить в противоположное (TOGGLE).
+  ///
+  /// Совместимость с прошивками: HTTP GET → HTTP POST → нативная
+  /// Lua-команда zigbee.set через evalCode (работает, даже когда
+  /// HTTP setState в прошивке недоступен).
   static Future<bool> setSwitch(
     String baseUrl,
     String token,
@@ -171,29 +183,39 @@ class SlsService {
     String stateName = 'state',
   }) async {
     final value = turnOn == null ? 'TOGGLE' : (turnOn ? 'ON' : 'OFF');
+    final params = {
+      'dev': dev,
+      'action': 'setState',
+      'name': stateName,
+      'value': value,
+    };
     try {
-      final response = await http.get(
-        _uri(baseUrl, token, '/api/zigbee', {
-          'dev': dev,
-          'action': 'setState',
-          'name': stateName,
-          'value': value,
-        }),
-      ).timeout(const Duration(seconds: 10));
-      final ok = _isOk(response);
-      if (!ok) {
-        // Реальный ответ шлюза — в журнал, чтобы было видно причину.
-        final snippet = response.body.length > 160
-            ? '${response.body.substring(0, 160)}…'
-            : response.body;
-        await SmartHomeLog.add(
-          'SLS',
-          'error',
-          'setState $dev $stateName=$value: '
-          'HTTP ${response.statusCode}, ответ: $snippet',
-        );
-      }
-      return ok;
+      final getResp = await http
+          .get(_uri(baseUrl, token, '/api/zigbee', params))
+          .timeout(const Duration(seconds: 10));
+      if (_isOk(getResp)) return true;
+      var last = 'GET HTTP ${getResp.statusCode}: ${_snippet(getResp.body)}';
+
+      final postResp = await http
+          .post(_uri(baseUrl, token, '/api/zigbee', params))
+          .timeout(const Duration(seconds: 10));
+      if (_isOk(postResp)) return true;
+      last = 'POST HTTP ${postResp.statusCode}: ${_snippet(postResp.body)}';
+
+      // Lua-путь: TOGGLE делаем на стороне шлюза (читаем текущее
+      // значение и инвертируем), явное ON/OFF — напрямую.
+      final lua = turnOn == null
+          ? 'local v = zigbee.value("$dev", "$stateName")\n'
+              'zigbee.set("$dev", "$stateName", (v == "ON") and "OFF" or "ON")'
+          : 'zigbee.set("$dev", "$stateName", "$value")';
+      if (await evalCode(baseUrl, token, lua)) return true;
+
+      await SmartHomeLog.add(
+        'SLS',
+        'error',
+        'setState $dev $stateName=$value: не сработали GET/POST/Lua. $last',
+      );
+      return false;
     } catch (e) {
       debugPrint('SLS: ошибка переключения $dev: $e');
       await SmartHomeLog.add(
@@ -232,14 +254,7 @@ class SlsService {
     final result = <String, dynamic>{};
     await Future.wait(names.map((name) async {
       try {
-        final response = await http.get(
-          _uri(baseUrl, token, '/api/zigbee', {
-            'dev': dev,
-            'action': 'getStateValue',
-            'name': name,
-          }),
-        ).timeout(const Duration(seconds: 10));
-        final value = _extractValue(response, name);
+        final value = await _readStateValue(baseUrl, token, dev, name);
         if (value != null) result[name] = value;
       } catch (e) {
         debugPrint('SLS: ошибка чтения $name у $dev: $e');

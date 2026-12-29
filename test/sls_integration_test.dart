@@ -23,6 +23,7 @@ void main() {
   var zigbeeRaw = false;
   var nestedState = false;
   var failSetState = false;
+  var failEval = false;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -34,6 +35,7 @@ void main() {
     zigbeeRaw = false;
     nestedState = false;
     failSetState = false;
+    failEval = false;
     server = await io.HttpServer.bind(io.InternetAddress.loopbackIPv4, 0);
     baseUrl = 'http://127.0.0.1:${server.port}';
     server.listen((req) async {
@@ -73,7 +75,7 @@ void main() {
         req.response
           ..statusCode = 200
           ..headers.contentType = io.ContentType.json
-          ..write(jsonEncode({'success': true}));
+          ..write(jsonEncode({'success': !failEval}));
         await req.response.close();
         return;
       }
@@ -371,6 +373,7 @@ void main() {
     test('отказ setState попадает в журнал с ответом шлюза', () async {
       await withRealHttp(() async {
         failSetState = true;
+        failEval = true; // Lua-путь тоже недоступен.
         expect(
           await SlsService.setSwitch(baseUrl, 'tok', '0xabc', true),
           isFalse,
@@ -378,7 +381,28 @@ void main() {
         final entries = await SmartHomeLog.entries();
         expect(entries.first.backend, 'SLS');
         expect(entries.first.message, contains('setState'));
-        expect(entries.first.message, contains('success'));
+        expect(entries.first.message, contains('GET/POST/Lua'));
+      });
+    });
+
+    test('HTTP setState отказал — сработал Lua-путь zigbee.set', () async {
+      await withRealHttp(() async {
+        failSetState = true; // GET и POST отклоняют, evalCode работает.
+        expect(
+          await SlsService.setSwitch(baseUrl, 'tok', '0xabc', true,
+              stateName: 'state_l2'),
+          isTrue,
+        );
+        expect(lastEvalCode, contains('zigbee.set("0xabc", "state_l2", "ON")'));
+
+        // TOGGLE при неизвестном состоянии — инверсия на стороне Lua.
+        expect(
+          await SlsService.setSwitch(baseUrl, 'tok', '0xabc', null,
+              stateName: 'state_l2'),
+          isTrue,
+        );
+        expect(lastEvalCode, contains('zigbee.value("0xabc", "state_l2")'));
+        expect(lastEvalCode, contains('(v == "ON") and "OFF" or "ON"'));
       });
     });
   });
