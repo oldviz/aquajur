@@ -1,5 +1,6 @@
 // lib/screens/home_screen.dart
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,6 +46,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Timer? _pollTimer;
   AppLifecycleListener? _lifecycle;
   bool _refreshInFlight = false;
+
+  /// Кэш последних температур и состояний света — для мгновенного
+  /// показа при старте, пока сеть ещё не ответила.
+  static const _kTempCache = 'smart_temp_cache';
+  static const _kLightCache = 'smart_light_cache';
   String? _globalHaUrl;
   String? _globalHaToken;
   String? _globalSlsUrl;
@@ -63,8 +69,11 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       setState(() => _tileOrder = prefs.getStringList(_kTileOrder));
     });
+    // Мгновенно показываем последние значения из кэша, сеть обновит
+    // их тихим фоновым опросом следом.
+    _loadCachedStates();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _refreshHaStates();
+      _refreshHaStates(silent: true);
     });
     _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) _refreshHaStates(silent: true);
@@ -129,6 +138,65 @@ class _HomeScreenState extends State<HomeScreen> {
     _lifecycle?.dispose();
     UiRefreshSignal.instance.removeListener(_onExternalRefresh);
     super.dispose();
+  }
+
+  /// Мгновенный показ последних значений при старте: температуры и
+  /// состояния света из локального кэша, список светильников из БД.
+  /// Сеть обновит их тихим фоновым опросом следом.
+  Future<void> _loadCachedStates() async {
+    final prefs = await SharedPreferences.getInstance();
+    final temps = <String, double?>{};
+    final lightCache = <String, bool>{};
+    try {
+      final t = jsonDecode(prefs.getString(_kTempCache) ?? '{}');
+      if (t is Map) {
+        t.forEach((k, v) => temps[k.toString()] = (v as num?)?.toDouble());
+      }
+      final l = jsonDecode(prefs.getString(_kLightCache) ?? '{}');
+      if (l is Map) {
+        l.forEach((k, v) => lightCache[k.toString()] = v == true);
+      }
+    } catch (_) {
+      // битый кэш игнорируем
+    }
+
+    final tiles = await widget.db.tilesOnce();
+    final lightsMap = <String, List<AquariumLight>>{};
+    final statesMap = <String, Map<String, bool>>{};
+    for (final tile in tiles) {
+      final a = tile.aquarium;
+      if (a.smartBackend == 'off') continue;
+      final ls = await widget.db.lightsOf(a.id);
+      final bound = ls.where((l) {
+        final b = a.smartBackend == 'sls' ? l.slsDev : l.haSwitchEntityId;
+        return (b ?? '').trim().isNotEmpty;
+      }).toList();
+      if (bound.isNotEmpty) lightsMap[a.id] = bound;
+      for (final l in bound) {
+        final s = lightCache[l.id];
+        if (s != null) statesMap.putIfAbsent(a.id, () => {})[l.id] = s;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _temperatures = temps;
+      _lights = lightsMap;
+      _lightStates = statesMap;
+    });
+  }
+
+  /// Сохраняет текущие температуры и состояния света в локальный кэш.
+  void _writeStatesCache() {
+    final flat = <String, bool>{};
+    for (final m in _lightStates.values) {
+      flat.addAll(m);
+    }
+    final tempsJson = jsonEncode(_temperatures);
+    final lightsJson = jsonEncode(flat);
+    SharedPreferences.getInstance().then((prefs) {
+      prefs.setString(_kTempCache, tempsJson);
+      prefs.setString(_kLightCache, lightsJson);
+    });
   }
 
   void _onExternalRefresh() {
@@ -274,11 +342,13 @@ class _HomeScreenState extends State<HomeScreen> {
       }
 
       setState(() {
-        _temperatures = temps;
+        // Не затираем кэш температур при неудачном чтении датчика.
+        _temperatures = {..._temperatures, ...temps};
         _lights = lightsMap;
         _lightStates = newStates;
         _isRefreshing = false;
       });
+      _writeStatesCache();
     } catch (e) {
       debugPrint('Ошибка обновления состояний HA: $e');
       if (!mounted) return;
@@ -341,6 +411,8 @@ class _HomeScreenState extends State<HomeScreen> {
         SnackBar(content: Text('Не удалось переключить «${light.lightType}»')),
       );
     }
+    // Кэш сразу отражает команду — при следующем старте иконка верна.
+    if (mounted) _writeStatesCache();
   }
 
   Future<void> _openTemperatureChart(Aquarium aquarium) async {
