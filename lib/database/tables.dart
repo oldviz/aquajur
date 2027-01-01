@@ -53,6 +53,11 @@ class AquariumLights extends Table {
   /// 'state_l1'…'state_lN' для многоканальных.
   TextColumn get slsChannel => text().withDefault(const Constant('state'))();
 
+  /// Несколько временных диапазонов SLS-расписания: JSON-массив
+  /// [{"start":"HH:MM","end":"HH:MM"}, …]. startTime/endTime хранят
+  /// первый диапазон для обратной совместимости.
+  TextColumn get schedules => text().withDefault(const Constant('[]'))();
+
   DateTimeColumn get updatedAt => dateTime()();
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();
 

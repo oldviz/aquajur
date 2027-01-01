@@ -312,7 +312,10 @@ extension DbSync on AppDatabase {
               !row.containsKey(aquariumLights.slsDev.name);
           final missingSlsChannel =
               !row.containsKey(aquariumLights.slsChannel.name);
-          if (missingHa || missingSlsDev || missingSlsChannel) {
+          final missingSchedules =
+              !row.containsKey(aquariumLights.schedules.name);
+          if (missingHa || missingSlsDev || missingSlsChannel ||
+              missingSchedules) {
             final lightId = _asString(row[aquariumLights.id.name]);
             final local = await (select(aquariumLights)
                   ..where((t) => t.id.equals(lightId)))
@@ -333,6 +336,11 @@ extension DbSync on AppDatabase {
               if (missingSlsChannel) {
                 companion = companion.copyWith(
                   slsChannel: Value(local.slsChannel),
+                );
+              }
+              if (missingSchedules) {
+                companion = companion.copyWith(
+                  schedules: Value(local.schedules),
                 );
               }
             }
@@ -488,6 +496,8 @@ extension DbSync on AppDatabase {
       slsDev: Value(_asStringOrNull(row[aquariumLights.slsDev.name])),
       slsChannel: Value(
           _asStringOrNull(row[aquariumLights.slsChannel.name]) ?? 'state'),
+      schedules: Value(
+          _asStringOrNull(row[aquariumLights.schedules.name]) ?? '[]'),
       updatedAt: _asDate(row[aquariumLights.updatedAt.name]),
       deleted: Value(_asBool(row[aquariumLights.deleted.name])),
     );

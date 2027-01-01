@@ -59,8 +59,9 @@ class AppDatabase extends _$AppDatabase {
   /// 21 — бэкенд умного дома (HA/SLS) и поля SLS у аквариумов/светильников.
   /// 22 — архив показаний температуры (TemperatureReadings) для SLS.
   /// 23 — канал реле SLS у светильников (slsChannel).
+  /// 24 — несколько диапазонов расписания света (schedules JSON).
   @override
-  int get schemaVersion => 23;
+  int get schemaVersion => 24;
 
   /// Имя единого теста pH. Должно совпадать с Catalog.
   static const String phTypeName = 'pH: Кислотность';
@@ -254,6 +255,22 @@ class AppDatabase extends _$AppDatabase {
             if (!names.contains('sls_channel')) {
               await m.addColumn(aquariumLights, aquariumLights.slsChannel);
             }
+          }
+
+          if (from < 24) {
+            final cols =
+                await customSelect("PRAGMA table_info('aquarium_lights')")
+                    .get();
+            final names = cols.map((r) => r.data['name']).toSet();
+            if (!names.contains('schedules')) {
+              await m.addColumn(aquariumLights, aquariumLights.schedules);
+            }
+            // Существующий одиночный интервал — первым диапазоном.
+            await customStatement(
+              "UPDATE aquarium_lights SET schedules = "
+              "'[{\"start\":\"' || start_time || '\",\"end\":\"' || end_time || '\"}]' "
+              "WHERE schedules = '[]'",
+            );
           }
         },
       );

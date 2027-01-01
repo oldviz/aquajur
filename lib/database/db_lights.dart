@@ -36,6 +36,7 @@ extension LightsRepo on AppDatabase {
     var switchEntityId = haSwitchEntityId;
     String? slsDev;
     var slsChannel = 'state';
+    var schedules = '[]';
     if (id != null) {
       final existing = await (select(aquariumLights)
             ..where((t) => t.id.equals(id)))
@@ -43,6 +44,7 @@ extension LightsRepo on AppDatabase {
       switchEntityId ??= existing?.haSwitchEntityId;
       slsDev = existing?.slsDev;
       slsChannel = existing?.slsChannel ?? 'state';
+      schedules = existing?.schedules ?? '[]';
     }
 
     await into(aquariumLights).insert(
@@ -56,6 +58,7 @@ extension LightsRepo on AppDatabase {
         haSwitchEntityId: Value(switchEntityId),
         slsDev: Value(slsDev),
         slsChannel: Value(slsChannel),
+        schedules: Value(schedules),
         updatedAt: now,
         deleted: const Value(false),
       ),
@@ -83,6 +86,14 @@ extension LightsRepo on AppDatabase {
           .write(AquariumLightsCompanion(
     slsDev: Value(dev),
     slsChannel: Value(channel.trim().isEmpty ? 'state' : channel.trim()),
+    updatedAt: Value(DateTime.now()),
+  ));
+
+  /// Обновляет JSON-массив диапазонов расписания SLS.
+  Future<void> updateLightSchedules(String lightId, String schedulesJson) =>
+      (update(aquariumLights)..where((t) => t.id.equals(lightId)))
+          .write(AquariumLightsCompanion(
+    schedules: Value(schedulesJson),
     updatedAt: Value(DateTime.now()),
   ));
 

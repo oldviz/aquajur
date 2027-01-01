@@ -1,4 +1,6 @@
 // lib/screens/aquarium_lights_screen.dart
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../database/app_database.dart';
@@ -177,24 +179,26 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
       entry.dispose();
     }
 
-    final entries = lights
-        .map(
-          (light) => _LightEntry(
-            id: light.id,
-            typeText: light.lightType,
-            powerText: _formatOptionalNumber(light.powerW),
-            startTime: light.startTime,
-            endTime: light.endTime,
-            switchEntityText: light.haSwitchEntityId ?? '',
-            slsDevText: light.slsDev ?? '',
-            slsChannelText: light.slsChannel,
-            origStartTime: light.startTime,
-            origEndTime: light.endTime,
-            origSlsDev: light.slsDev ?? '',
-            origSlsChannel: light.slsChannel,
-          ),
-        )
-        .toList();
+    final entries = lights.map((light) {
+      final intervals = _parseSchedules(light.schedules);
+      if (intervals.isEmpty) {
+        intervals.add(_Interval(light.startTime, light.endTime));
+      }
+      return _LightEntry(
+        id: light.id,
+        typeText: light.lightType,
+        powerText: _formatOptionalNumber(light.powerW),
+        switchEntityText: light.haSwitchEntityId ?? '',
+        slsDevText: light.slsDev ?? '',
+        slsChannelText: light.slsChannel,
+        intervals: intervals,
+        origSchedules: light.schedules == '[]'
+            ? _LightEntry._encodeIntervals(intervals)
+            : light.schedules,
+        origSlsDev: light.slsDev ?? '',
+        origSlsChannel: light.slsChannel,
+      );
+    }).toList();
 
     setState(() {
       _lights = entries;
@@ -257,11 +261,14 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
   Future<void> _pickTime({
     required bool isStart,
     required int index,
+    required int intervalIndex,
   }) async {
     if (index < 0 || index >= _lights.length) return;
 
     final entry = _lights[index];
-    final currentValue = isStart ? entry.startTime : entry.endTime;
+    if (intervalIndex < 0 || intervalIndex >= entry.intervals.length) return;
+    final interval = entry.intervals[intervalIndex];
+    final currentValue = isStart ? interval.start : interval.end;
     final initialTime = _parseTime(currentValue) ?? TimeOfDay.now();
 
     final picked = await showTimePicker(
@@ -273,11 +280,49 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
 
     setState(() {
       if (isStart) {
-        entry.startTime = _formatTime(picked);
+        interval.start = _formatTime(picked);
       } else {
-        entry.endTime = _formatTime(picked);
+        interval.end = _formatTime(picked);
       }
     });
+  }
+
+  void _addInterval(int index) {
+    if (index < 0 || index >= _lights.length) return;
+    setState(() {
+      _lights[index].intervals.add(_Interval('', ''));
+    });
+  }
+
+  void _removeInterval(int index, int intervalIndex) {
+    if (index < 0 || index >= _lights.length) return;
+    final intervals = _lights[index].intervals;
+    if (intervalIndex < 0 || intervalIndex >= intervals.length) return;
+    if (intervals.length <= 1) return;
+    setState(() {
+      intervals.removeAt(intervalIndex);
+    });
+  }
+
+  List<_Interval> _parseSchedules(String json) {
+    try {
+      final data = jsonDecode(json);
+      if (data is List) {
+        final result = <_Interval>[];
+        for (final e in data) {
+          if (e is Map) {
+            result.add(_Interval(
+              e['start']?.toString() ?? '',
+              e['end']?.toString() ?? '',
+            ));
+          }
+        }
+        return result;
+      }
+    } catch (_) {
+      // битый JSON — начнём с одного пустого диапазона
+    }
+    return [];
   }
 
   TimeOfDay? _parseTime(String value) {
@@ -311,6 +356,11 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
 
         final power = _parseNumber(entry.power.text) ?? 0;
 
+        // Первый диапазон — в legacy-поля startTime/endTime.
+        final first = entry.intervals.isNotEmpty
+            ? entry.intervals.first
+            : _Interval('08:00', '20:00');
+
         // upsertLight без параметра привязки: текущая привязка
         // выключателя при этом не затирается.
         final savedId = await widget.db.upsertLight(
@@ -318,8 +368,8 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
           entry.id,
           type,
           power,
-          entry.startTime,
-          entry.endTime,
+          first.start,
+          first.end,
         );
         entry.id = savedId;
 
@@ -334,6 +384,7 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
           _emptyToNull(entry.slsDev),
           entry.slsChannel.text,
         );
+        await widget.db.updateLightSchedules(savedId, entry.schedulesJson);
 
         keptLightIds.add(savedId);
       }
@@ -363,8 +414,7 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
                 ? 'state'
                 : entry.slsChannel.text.trim();
             final changed = entry.isNew ||
-                entry.startTime != entry.origStartTime ||
-                entry.endTime != entry.origEndTime ||
+                entry.schedulesJson != entry.origSchedules ||
                 dev != entry.origSlsDev.trim() ||
                 channel != entry.origSlsChannel.trim();
             if (!changed) continue;
@@ -373,8 +423,10 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
               token,
               id,
               dev: dev,
-              startTime: entry.startTime,
-              endTime: entry.endTime,
+              intervals: [
+                for (final i in entry.intervals)
+                  (start: i.start, end: i.end),
+              ],
               stateName: channel,
             );
             if (!ok) failed++;
@@ -388,8 +440,7 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
                 token,
                 light.id,
                 dev: '',
-                startTime: '',
-                endTime: '',
+                intervals: const [],
               );
             }
           }
@@ -448,7 +499,13 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(value),
+            Flexible(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
             Icon(
               Icons.access_time,
               size: 18,
@@ -601,31 +658,78 @@ class _AquariumLightsScreenState extends State<AquariumLightsScreen> {
                                 ],
                               ),
                               const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _timeField(
-                                      label: 'Включение',
-                                      value: entry.startTime,
-                                      onTap: () => _pickTime(
-                                        isStart: true,
-                                        index: index,
+                              // Диапазоны «вкл–выкл»: несколько строк.
+                              // «+» добавляет строку (ровно под кнопкой
+                              // удаления светильника), «×» убирает.
+                              for (var iv = 0;
+                                  iv < entry.intervals.length;
+                                  iv++)
+                                Padding(
+                                  padding:
+                                      EdgeInsets.only(top: iv == 0 ? 0 : 8),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: _timeField(
+                                          label: 'Включение',
+                                          value: entry.intervals[iv].start,
+                                          onTap: () => _pickTime(
+                                            isStart: true,
+                                            index: index,
+                                            intervalIndex: iv,
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: _timeField(
-                                      label: 'Выключение',
-                                      value: entry.endTime,
-                                      onTap: () => _pickTime(
-                                        isStart: false,
-                                        index: index,
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: _timeField(
+                                          label: 'Выключение',
+                                          value: entry.intervals[iv].end,
+                                          onTap: () => _pickTime(
+                                            isStart: false,
+                                            index: index,
+                                            intervalIndex: iv,
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                      SizedBox(
+                                        width: 90,
+                                        child: entry.intervals.length > 1
+                                            ? Align(
+                                                alignment:
+                                                    Alignment.centerRight,
+                                                child: IconButton(
+                                                  onPressed: () =>
+                                                      _removeInterval(
+                                                          index, iv),
+                                                  tooltip: 'Убрать диапазон',
+                                                  visualDensity:
+                                                      VisualDensity.compact,
+                                                  icon: const Icon(
+                                                    Icons.close,
+                                                    size: 18,
+                                                    color: Colors.redAccent,
+                                                  ),
+                                                ),
+                                              )
+                                            : null,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      SizedBox(
+                                        width: 48,
+                                        child: IconButton(
+                                          onPressed: () =>
+                                              _addInterval(index),
+                                          tooltip: 'Добавить диапазон',
+                                          icon: Icon(
+                                            Icons.add,
+                                            color: colorScheme.primary,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
+                                ),
                               const SizedBox(height: 10),
                               if (widget.aquarium.smartBackend != 'off')
                                 _isSls
@@ -744,13 +848,12 @@ class _LightEntry {
   final TextEditingController slsDev;
   final TextEditingController slsChannel;
 
-  String startTime;
-  String endTime;
+  /// Временные диапазоны работы (несколько строк «вкл–выкл»).
+  final List<_Interval> intervals;
 
   /// Снимок значений на момент загрузки — чтобы не перезаписывать
   /// cron на шлюзе при сохранении без изменений.
-  final String origStartTime;
-  final String origEndTime;
+  final String origSchedules;
   final String origSlsDev;
   final String origSlsChannel;
   final bool isNew;
@@ -764,10 +867,8 @@ class _LightEntry {
     String switchEntityText = '',
     String slsDevText = '',
     String slsChannelText = 'state',
-    this.startTime = '08:00',
-    this.endTime = '20:00',
-    String? origStartTime,
-    String? origEndTime,
+    List<_Interval>? intervals,
+    String? origSchedules,
     this.origSlsDev = '',
     String? origSlsChannel,
     this.isNew = false,
@@ -776,9 +877,15 @@ class _LightEntry {
         switchEntity = TextEditingController(text: switchEntityText),
         slsDev = TextEditingController(text: slsDevText),
         slsChannel = TextEditingController(text: slsChannelText),
-        origStartTime = origStartTime ?? startTime,
-        origEndTime = origEndTime ?? endTime,
+        intervals = intervals ?? [_Interval('08:00', '20:00')],
+        origSchedules = origSchedules ?? _encodeIntervals(intervals ?? [_Interval('08:00', '20:00')]),
         origSlsChannel = origSlsChannel ?? slsChannelText;
+
+  String get schedulesJson => _encodeIntervals(intervals);
+
+  static String _encodeIntervals(List<_Interval> list) => jsonEncode(
+        list.map((i) => {'start': i.start, 'end': i.end}).toList(),
+      );
 
   void dispose() {
     if (_disposed) return;
@@ -789,6 +896,13 @@ class _LightEntry {
     slsDev.dispose();
     slsChannel.dispose();
   }
+}
+
+/// Один временной диапазон «включение–выключение».
+class _Interval {
+  String start;
+  String end;
+  _Interval(this.start, this.end);
 }
 
 String _formatOptionalNumber(double? value) {

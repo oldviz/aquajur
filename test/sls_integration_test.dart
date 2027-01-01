@@ -678,7 +678,7 @@ void main() {
       });
     });
 
-    test('расписание света: cron ON/OFF из интервалов, снятие по пустому dev',
+    test('расписание света: cron из интервалов, снятие по пустому dev',
         () async {
       await withRealHttp(() async {
         final ok = await SlsService.applyLightSchedule(
@@ -686,18 +686,17 @@ void main() {
           'tok',
           'light1',
           dev: '0xabc',
-          startTime: '08:00',
-          endTime: '20:30',
+          intervals: [(start: '08:00', end: '20:30')],
         );
         expect(ok, isTrue);
-        // Именной скрипт: файл + cron по имени (не inline).
+        // Именной скрипт с таблицей «минута → действие».
         final script = files['/int/aq_light_light1.lua'];
-        expect(script, contains('zigbee.set(dev, ch, "ON")'));
         expect(script, contains('local dev = "0xabc"'));
+        expect(script, contains('[480] = "ON"'));
+        expect(script, contains('[1230] = "OFF"'));
         expect(lastEvalCode, contains('scripts.removeCron("aq_light_light1")'));
         expect(lastEvalCode, contains('scripts.addCron("aq_light_light1", "0 8 * * *")'));
         expect(lastEvalCode, contains('scripts.addCron("aq_light_light1", "30 20 * * *")'));
-        // Контрольное чтение подтверждает оба расписания.
         expect(crons['aq_light_light1'], ['0 8 * * *', '30 20 * * *']);
 
         final cleared = await SlsService.applyLightSchedule(
@@ -705,12 +704,36 @@ void main() {
           'tok',
           'light1',
           dev: '',
-          startTime: '',
-          endTime: '',
+          intervals: const [],
         );
         expect(cleared, isTrue);
         expect(lastEvalCode, 'scripts.removeCron("aq_light_light1")');
         expect(crons.containsKey('aq_light_light1'), isFalse);
+      });
+    });
+
+    test('расписание света: несколько диапазонов', () async {
+      await withRealHttp(() async {
+        final ok = await SlsService.applyLightSchedule(
+          baseUrl,
+          'tok',
+          'light2',
+          dev: '0xabc',
+          intervals: [
+            (start: '06:00', end: '09:00'),
+            (start: '18:00', end: '23:30'),
+          ],
+          stateName: 'state_l2',
+        );
+        expect(ok, isTrue);
+        final script = files['/int/aq_light_light2.lua'];
+        expect(script, contains('local ch = "state_l2"'));
+        expect(script, contains('[360] = "ON"')); // 06:00
+        expect(script, contains('[540] = "OFF"')); // 09:00
+        expect(script, contains('[1080] = "ON"')); // 18:00
+        expect(script, contains('[1410] = "OFF"')); // 23:30
+        expect(crons['aq_light_light2'],
+            ['0 18 * * *', '0 6 * * *', '0 9 * * *', '30 23 * * *']);
       });
     });
   });

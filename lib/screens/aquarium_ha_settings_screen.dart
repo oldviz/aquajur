@@ -186,7 +186,7 @@ class _AquariumHaSettingsScreenState extends State<AquariumHaSettingsScreen> {
             for (final l in lights) {
               if ((l.slsDev ?? '').trim().isEmpty) continue;
               await SlsService.applyLightSchedule(url, token, l.id,
-                  dev: '', startTime: '', endTime: '');
+                  dev: '', intervals: const []);
             }
           }
         } catch (e) {

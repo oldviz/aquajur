@@ -513,40 +513,54 @@ end
     );
   }
 
-  /// Расписание света на шлюзе из интервалов светильника (HH:MM).
-  /// Пустой [dev] снимает расписание.
+  /// Расписание света на шлюзе из нескольких диапазонов (HH:MM).
+  /// Пустой [dev] или пустой список диапазонов снимает расписание.
   ///
-  /// Используем ИМЕННОЙ скрипт `aq_light_<id>.lua` + cron по имени
-  /// (документированный паттерн «aquarium»): файл виден в Actions→Files,
-  /// а removeCron по имени корректно обновляет расписание. Inline-cron
-  /// ('#zigbee.set(...)') файлов не создаёт и по имени не удаляется.
+  /// ИМЕННОЙ скрипт `aq_light_<id>.lua` + cron по имени: файл виден
+  /// в Actions→Files, removeCron по имени корректно обновляет расписание.
+  /// Скрипт хранит таблицу «минута суток → ON/OFF» и сам решает, что
+  /// подать при срабатывании cron на любой из границ диапазонов.
   /// Время шлюза должно быть синхронизировано (NTP).
   static Future<bool> applyLightSchedule(
     String baseUrl,
     String token,
     String lightId, {
     required String dev,
-    required String startTime,
-    required String endTime,
+    required List<({String start, String end})> intervals,
     String stateName = 'state',
   }) async {
     final name = 'aq_light_$lightId';
-    if (dev.trim().isEmpty) {
+
+    final valid = <({int on, int off})>[];
+    for (final iv in intervals) {
+      final on = _parseHm(iv.start);
+      final off = _parseHm(iv.end);
+      if (on != null && off != null) {
+        valid.add((on: on.$1 * 60 + on.$2, off: off.$1 * 60 + off.$2));
+      }
+    }
+
+    if (dev.trim().isEmpty || valid.isEmpty) {
       return evalCode(baseUrl, token, 'scripts.removeCron("$name")');
     }
-    final on = _parseHm(startTime);
-    final off = _parseHm(endTime);
-    if (on == null || off == null) return false;
 
+    final actions = <int, String>{};
+    final cronSet = <String>{};
+    for (final v in valid) {
+      actions[v.on] = 'ON';
+      actions[v.off] = 'OFF';
+      cronSet.add('${v.on % 60} ${v.on ~/ 60} * * *');
+      cronSet.add('${v.off % 60} ${v.off ~/ 60} * * *');
+    }
+    final tableEntries =
+        actions.entries.map((e) => '[${e.key}] = "${e.value}"').join(', ');
     final script = '''
 -- Расписание света. Развёрнуто приложением Aquarium Journal.
 local dev = "$dev"
 local ch = "$stateName"
-if Event.Time.hour == ${on.$1} and Event.Time.min == ${on.$2} then
-  zigbee.set(dev, ch, "ON")
-elseif Event.Time.hour == ${off.$1} and Event.Time.min == ${off.$2} then
-  zigbee.set(dev, ch, "OFF")
-end
+local actions = { $tableEntries }
+local a = actions[Event.Time.hour * 60 + Event.Time.min]
+if a then zigbee.set(dev, ch, a) end
 ''';
     final wrote = await writeFile(baseUrl, token, '/int/$name.lua', script);
     if (!wrote) {
@@ -555,11 +569,9 @@ end
       return false;
     }
 
-    final onCron = '${on.$2} ${on.$1} * * *';
-    final offCron = '${off.$2} ${off.$1} * * *';
+    final crons = cronSet.toList()..sort();
     final code = 'scripts.removeCron("$name")\n'
-        'scripts.addCron("$name", "$onCron")\n'
-        'scripts.addCron("$name", "$offCron")';
+        '${crons.map((c) => 'scripts.addCron("$name", "$c")').join('\n')}';
     final ok = await evalCode(baseUrl, token, code);
     if (!ok) {
       await SmartHomeLog.add('SLS', 'error',
@@ -567,12 +579,11 @@ end
       return false;
     }
 
-    // Контрольное чтение списка скриптов — видно, лёг ли cron.
-    final confirmed = await _cronPresent(baseUrl, token, name, [onCron, offCron]);
+    final confirmed = await _cronPresent(baseUrl, token, name, crons);
     await SmartHomeLog.add(
       'SLS',
       confirmed ? 'ok' : 'error',
-      'Расписание $name ($startTime–$endTime, канал $stateName): '
+      'Расписание $name (${valid.length} диапазон(ов), канал $stateName): '
       '${confirmed ? 'подтверждено шлюзом' : 'команды приняты, но cron не найден в списке скриптов'}',
     );
     return ok;
